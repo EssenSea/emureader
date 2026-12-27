@@ -1013,6 +1013,33 @@ emacs_doc_rotate(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 	return EMACS_T;
 }
 
+/**
+ * Return the current window's page rotation in degrees.
+ *
+ * This is a read-only query used by the reading-history extension to
+ * save and restore a window's view state without replicating the C
+ * rotation value in Emacs Lisp.
+ */
+emacs_value
+emacs_doc_window_rotation(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
+			  void *data)
+{
+	(void) nargs;
+	(void) args;
+	(void) data;
+
+	DocState *doc_state = NULL;
+	EmacsWinState *win_state = NULL;
+	emacs_value overlay = EMACS_NIL;
+
+	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+		return EMACS_NIL;
+	if (!win_state || win_state->closing)
+		return EMACS_NIL;
+
+	return env->make_integer(env, win_state->rotate);
+}
+
 emacs_value
 emacs_doc_window_create(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                         void *data)
@@ -1180,6 +1207,10 @@ emacs_module_init(struct emacs_runtime *runtime)
 	register_module_func(env, emacs_doc_rotate,
 			     "emureader-dyn--rotate-page", 1, 1,
 			     "Rotates the page by the given DEGREE.");
+
+	register_module_func(env, emacs_doc_window_rotation,
+			     "emureader-dyn--window-rotation", 0, 0,
+			     "Returns the current window's page rotation in degrees.");
 
 	register_module_func(env, emacs_doc_window_create,
 			     "emureader-dyn--window-create", 1, 1,

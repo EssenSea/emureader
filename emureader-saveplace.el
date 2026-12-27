@@ -43,7 +43,8 @@
 To be added to `save-place-after-find-file-hook'.  See also
 `emureader--saveplace-to-alist'."
   (or save-place-loaded (save-place-load-alist-from-file))
-  (when (derived-mode-p 'emureader-mode)
+  (when (and (derived-mode-p 'emureader-mode)
+	     (not (bound-and-true-p emureader-history-mode)))
     (if-let* ((place (assoc buffer-file-name save-place-alist))
 	      (bookmark (aref (cdr place)  0))) ; get back the bookmark
         (emureader-bookmark-jump bookmark))))
@@ -68,7 +69,8 @@ Used for advice around `save-place-to-alist'.  See also
 ;;;###autoload
 (advice-add 'save-place-to-alist :around (lambda (orig-fun &rest args)
 					   (if (and (derived-mode-p 'emureader-mode)
-						    (emureader-module-available-p))
+						    (emureader-module-available-p)
+						    (not (bound-and-true-p emureader-history-mode)))
 					       (emureader--saveplace-to-alist)
 					     (apply orig-fun args))))
 

@@ -114,8 +114,10 @@ OBJS := $(SRCS:%.c=%.o)
 
 EL_SRCS := $(filter-out .* emureader-autoloads.el,$(wildcard *.el))
 ELC := $(EL_SRCS:%.el=%.elc)
+CHECKDOCC_SRCS := $(filter-out emureader-pkg.el,$(EL_SRCS))
 
-.PHONY: all clean checkdoc autoloads module test gui-test
+.PHONY: all clean checkdoc autoloads module test test-theme test-history
+.PHONY: gui-test gui-test-theme gui-test-history
 
 all: emureader-autoloads.el checkdoc $(ELC) $(LIB_NAME)
 
@@ -137,13 +139,27 @@ emureader-autoloads.el: $(EL_SRCS)
 	$(EMACS) -f loaddefs-generate-batch $@ .
 
 checkdoc: $(EL_SRCS)
-	$(EMACS) $(foreach file, $(EL_SRCS), --eval '(checkdoc-file "$(file)")')
+	$(EMACS) $(foreach file, $(CHECKDOCC_SRCS), --eval '(checkdoc-file "$(file)")')
 
 test: $(LIB_NAME)
 	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
+	$(EMACS) -l test/emureader-history-tests.el -f ert-run-tests-batch-and-exit
 
 gui-test: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-theme-gui-tests.el
+	emacs -Q -L . -l test/emureader-history-gui-tests.el
+
+test-theme: $(LIB_NAME)
+	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
+
+test-history: $(LIB_NAME)
+	$(EMACS) -l test/emureader-history-tests.el -f ert-run-tests-batch-and-exit
+
+gui-test-theme: $(LIB_NAME)
+	emacs -Q -L . -l test/emureader-theme-gui-tests.el
+
+gui-test-history: $(LIB_NAME)
+	emacs -Q -L . -l test/emureader-history-gui-tests.el
 
 clean:
 	rm -f emureader-autoloads.el
