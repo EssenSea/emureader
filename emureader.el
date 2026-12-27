@@ -109,6 +109,22 @@ It also loads it if it is already built."
 (defvar emureader--recent-pagenumber-fallback)
 (defvar emureader-current-doc-render-status)
 
+;;; Extension hooks
+
+(defvar emureader-window-created-hook nil
+  "Hook run after an EmuReader window has been initialized.
+
+Functions are called with one argument, the window that was
+initialized.  At this point the window has an overlay and its page
+has been rendered once.")
+
+(defvar emureader-after-initial-display-hook nil
+  "Hook run after an EmuReader buffer has displayed its initial page.
+
+This runs after `emureader-default-fit' has been applied.  It is
+useful for extensions that need to restore or adjust the view after
+the reader has finished its own initialization.")
+
 ;;; Forward declarations for module functions
 (declare-function emureader-dyn--load-doc "ext:emureader-dyn.so" (file page invert))
 (declare-function emureader-dyn--redisplay-doc "ext:emureader-dyn.so")
@@ -829,7 +845,8 @@ It is hooked to `window-configuration-change-hook' to keep detecting."
       (emureader-dyn--window-create window)
       ;; Scale first so goto-page renders and centers once at the final scale.
       (emureader-doc-scale-page emureader--recent-scale-fallback)
-      (emureader-goto-page (or emureader--recent-pagenumber-fallback 1)))))
+      (emureader-goto-page (or emureader--recent-pagenumber-fallback 1))
+      (run-hook-with-args 'emureader-window-created-hook window))))
 
 (defun emureader--window-close-function (overlay)
   "Properly close the window belonging to OVERLAY."
@@ -971,7 +988,8 @@ Keybindings:
     (unless (bound-and-true-p
 	     emureader-current-doc-render-status)
       (emureader--render-buffer))
-    (funcall emureader-default-fit))
+    (funcall emureader-default-fit)
+    (run-hooks 'emureader-after-initial-display-hook))
 
   (emureader-ensure-module)
 
