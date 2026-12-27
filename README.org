@@ -78,8 +78,9 @@ Or if you use =use-package=,
 #+end_src
 
 + Dependencies
- - =mupdf= ≥ =v1.26.0=
- - =gcc=
+- =Emacs= ≥ =29.1=
+- =mupdf= ≥ =v1.26.0=
+- =gcc=
  - =GNU Make=
 
 ** GNU/Linux distribution specific instructions

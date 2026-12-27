@@ -7,7 +7,7 @@
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
 ;; Version: 0.5.0
-;; Package-Requires: ((emacs "26.1"))
+;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
 ;; This program is free software; you can redistribute it and/or modify
@@ -1074,6 +1074,7 @@ Keybindings:
     (emureader-dyn--doc-invert (if emureader-dark-mode 1 0))
     (emureader--redisplay-all-windows)))
 
+;;;###autoload
 (define-globalized-minor-mode emureader-global-dark-mode
   emureader-dark-mode emureader-dark-mode)
 
