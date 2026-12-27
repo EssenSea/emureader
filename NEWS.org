@@ -2,7 +2,18 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
-* Version 0.6.3 (fork)
+* Version 0.6.4
+** Packaging and documentation
+- Expose the outline imenu entry points and save-place integration
+  helpers as public autoloaded functions so package-lint no longer
+  reports private autoloads.
+- Add missing library commentary and update the README and NEWS files
+  to describe the current installation, key bindings, and optional
+  features.
+- Remove personal project history and author-activity sections from the
+  documentation.
+
+* Version 0.6.3
 ** Window and history fixes
 - Create an EmuReader overlay when a window changes from a non-reader
   buffer back to an EmuReader buffer.  Windows that had no overlay
@@ -18,7 +29,7 @@ are to be recorded here.
   ten-times-frame limit to 30 when needed for a three-page strip, and
   restore the original value when the mode is disabled.
 
-* Version 0.6.2 (fork)
+* Version 0.6.2
 ** Continuous scrolling
 - New EmuReader windows, including windows made with =C-x 3=, now
   inherit the source window's current page and vertical anchor instead
@@ -28,7 +39,7 @@ are to be recorded here.
   refreshed and redisplayed after the change, so the page no longer
   stays blank until the user scrolls.
 
-* Version 0.6.1 (fork)
+* Version 0.6.1
 ** Build
 - Track the C header files as dependencies of all render objects.  An
   incremental build after the 0.6.0 header changed the page and window
@@ -38,7 +49,7 @@ are to be recorded here.
   rebuilds the affected objects automatically.  If an existing build
   is already affected, run =make clean all= once.
 
-* Version 0.6.0 (fork)
+* Version 0.6.0
 ** Continuous scrolling
 - Add =emureader-continuous-scroll-mode=, a global minor mode that is
   off by default.  It displays a vertical strip of the current page and
@@ -55,14 +66,14 @@ are to be recorded here.
   page, and keep =emureader-fit-content= operating on the current page
   rather than the whole strip.
 
-* Version 0.5.2 (fork)
+* Version 0.5.2
 ** Key bindings
 - Keep the `special-mode-map' default bindings for `SPC', `DEL' and
   `S-SPC' out of EmuReader's inherited keymap, so keymap inspection no
   longer shows `S-SPC' bound to both
   `emureader-scroll-up-screen-or-prev-page' and `scroll-down-command'.
 
-* Version 0.5.1 (fork)
+* Version 0.5.1
 ** Theme rendering
 - Avoid a MuPDF assertion in the theme image detector when a document
   contains malformed ActualText metadata.  Image detection only needs
@@ -70,7 +81,7 @@ are to be recorded here.
   replacements.  This fixes Emacs aborting while paging through some
   Adobe InDesign PDFs.
 
-* Version 0.5.0 (fork)
+* Version 0.5.0
 ** Theme rendering
 - Add =emureader-theme-mode= for following the active Emacs theme during
   page rendering.
@@ -92,8 +103,8 @@ are to be recorded here.
   selected scope/axis are saved with the reading history.
 ** Build and tests
 - Add theme and history fixture-based ERT and graphical tests.
-- Retain the upstream version's default behavior: both new modes are
-  opt-in.
+- Both new modes remain opt-in, and the existing reader defaults are
+  unchanged.
 
 * Version 0.4.1
 ** Dark mode

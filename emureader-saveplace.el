@@ -37,11 +37,11 @@
 (require 'emureader-bookmark)
 
 ;;;###autoload
-(defun emureader--saveplace-find-file ()
+(defun emureader-saveplace-find-file ()
   "Restore saved place in `emureader-mode' buffers.
 
 To be added to `save-place-after-find-file-hook'.  See also
-`emureader--saveplace-to-alist'."
+`emureader-saveplace-to-alist'."
   (or save-place-loaded (save-place-load-alist-from-file))
   (when (and (derived-mode-p 'emureader-mode)
 	     (not (bound-and-true-p emureader-history-mode)))
@@ -50,14 +50,14 @@ To be added to `save-place-after-find-file-hook'.  See also
         (emureader-bookmark-jump bookmark))))
 
 ;;;###autoload
-(add-hook 'save-place-after-find-file-hook #'emureader--saveplace-find-file)
+(add-hook 'save-place-after-find-file-hook #'emureader-saveplace-find-file)
 
 ;;;###autoload
-(defun emureader--saveplace-to-alist ()
+(defun emureader-saveplace-to-alist ()
   "Save place in `emureader-mode' buffers.
 
 Used for advice around `save-place-to-alist'.  See also
-`emureader--saveplace-find-file'."
+`emureader-saveplace-find-file'."
   (when-let* ((filename buffer-file-name)
 	      (bookmark-record (emureader-bookmark-make-record))
 	      (bookmark (cons "emureader-saveplace" bookmark-record)))
@@ -71,7 +71,7 @@ Used for advice around `save-place-to-alist'.  See also
 					   (if (and (derived-mode-p 'emureader-mode)
 						    (emureader-module-available-p)
 						    (not (bound-and-true-p emureader-history-mode)))
-					       (emureader--saveplace-to-alist)
+					       (emureader-saveplace-to-alist)
 					     (apply orig-fun args))))
 
 (provide 'emureader-saveplace)

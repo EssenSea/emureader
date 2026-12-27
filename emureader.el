@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.6.3
+;; Version: 0.6.4
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -30,10 +30,15 @@
 ;; relies on MuPDF to do the rendering, and Emacs Lisp’s native image
 ;; displaying capabilities to view the rendered images and manipulate them.
 
-;; To use,
-;; - open a file using `find-file'
-;; - Switch pages using `C-n', `C-p'
-;; - Zoom using `+' and `-'.
+;; To use:
+;; - open a supported file with `find-file';
+;; - use `n' and `p' for page navigation and `C-n' and `C-p' for
+;;   scrolling;
+;; - use `+' and `-' for zooming and `H' and `W' for fitting.
+;;
+;; Optional theme rendering, reading history, and continuous scrolling
+;; are provided by the separate `emureader-theme', `emureader-history',
+;; and `emureader-continuous' libraries.
 
 ;;; Code:
 
@@ -1117,10 +1122,10 @@ Keybindings:
     (setq-local bookmark-make-record-function
 		#'emureader-bookmark-make-record)
 
-    (declare-function emureader--outline-imenu-goto "emureader-outline")
-    (declare-function emureader--outline-imenu-create-index "emureader-outline")
-    (setq-local imenu-create-index-function #'emureader--outline-imenu-create-index
-		imenu-default-goto-function #'emureader--outline-imenu-goto)
+    (declare-function emureader-outline-imenu-goto "emureader-outline")
+    (declare-function emureader-outline-imenu-create-index "emureader-outline")
+    (setq-local imenu-create-index-function #'emureader-outline-imenu-create-index
+		imenu-default-goto-function #'emureader-outline-imenu-goto)
 
     (add-hook 'window-size-change-functions #'emureader--center-page nil t)
 

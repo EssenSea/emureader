@@ -20,6 +20,8 @@
 
 ;;; Commentary:
 
+;; Imenu and outline navigation integration for EmuReader documents.
+
 ;;; Code:
 
 (require 'emureader)
@@ -30,7 +32,6 @@
 
 ;;; Imenu
 
-;;;###autoload
 (defun emureader--outline-make-imenu-entry (plist)
   "Convert one outline PLIST to an imenu entry."
   (let* ((title (plist-get plist :title))
@@ -42,14 +43,14 @@
       (cons title page))))
 
 ;;;###autoload
-(defun emureader--outline-imenu-create-index ()
+(defun emureader-outline-imenu-create-index ()
   "Turn `emureader-current-doc-outline' into an imenu index."
   (when emureader-current-doc-outline
     (mapcar #'emureader--outline-make-imenu-entry
 	    emureader-current-doc-outline)))
 
 ;;;###autoload
-(defun emureader--outline-imenu-goto (_name page)
+(defun emureader-outline-imenu-goto (_name page)
   "Switch to PAGE.
 
 Ignores the _NAME argument.

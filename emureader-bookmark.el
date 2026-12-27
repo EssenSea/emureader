@@ -19,6 +19,8 @@
 
 ;;; Commentary:
 
+;; Bookmark record support for EmuReader documents.
+
 ;;; Code:
 
 (require 'emureader)
