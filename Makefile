@@ -115,7 +115,7 @@ OBJS := $(SRCS:%.c=%.o)
 EL_SRCS := $(filter-out .* emureader-autoloads.el,$(wildcard *.el))
 ELC := $(EL_SRCS:%.el=%.elc)
 
-.PHONY: all clean checkdoc autoloads module
+.PHONY: all clean checkdoc autoloads module test gui-test
 
 all: emureader-autoloads.el checkdoc $(ELC) $(LIB_NAME)
 
@@ -138,6 +138,12 @@ emureader-autoloads.el: $(EL_SRCS)
 
 checkdoc: $(EL_SRCS)
 	$(EMACS) $(foreach file, $(EL_SRCS), --eval '(checkdoc-file "$(file)")')
+
+test: $(LIB_NAME)
+	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
+
+gui-test: $(LIB_NAME)
+	emacs -Q -L . -l test/emureader-theme-gui-tests.el
 
 clean:
 	rm -f emureader-autoloads.el

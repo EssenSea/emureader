@@ -167,7 +167,8 @@ Use FRAME for named colors when provided."
     (and (emureader-theme--color-name-p color) color)))
 
 (defun emureader-theme--valid-palette-p (palette &optional frame)
-  "Return non-nil when PALETTE has usable background and foreground."
+  "Return non-nil when PALETTE has usable background and foreground.
+Resolve named colors for FRAME when given."
   (and (listp palette)
        (emureader-theme--rgb (emureader-theme--palette-color
                               palette 'bg-main)
@@ -340,6 +341,10 @@ Optional PALETTE avoids resolving the active palette again."
   "Apply the current theme to a newly created WINDOW."
   (emureader-theme--apply-window window))
 
+(defun emureader-theme--window-shown (window)
+  "Apply the current theme when an EmuReader buffer is shown in WINDOW."
+  (emureader-theme--apply-window window))
+
 (defun emureader-theme--after-initial-display ()
   "Apply the current theme after initial display setup."
   (emureader-theme--refresh-buffer-windows))
@@ -352,6 +357,8 @@ Optional PALETTE avoids resolving the active palette again."
   "Install hooks used while `emureader-theme-mode' is enabled."
   (add-hook 'emureader-window-created-hook
             #'emureader-theme--window-created)
+  (add-hook 'emureader-window-shown-hook
+            #'emureader-theme--window-shown)
   (add-hook 'emureader-after-initial-display-hook
             #'emureader-theme--after-initial-display)
   (when (boundp 'enable-theme-functions)
@@ -364,6 +371,8 @@ Optional PALETTE avoids resolving the active palette again."
   "Remove hooks installed by `emureader-theme--install-hooks'."
   (remove-hook 'emureader-window-created-hook
                #'emureader-theme--window-created)
+  (remove-hook 'emureader-window-shown-hook
+               #'emureader-theme--window-shown)
   (remove-hook 'emureader-after-initial-display-hook
                #'emureader-theme--after-initial-display)
   (when (boundp 'enable-theme-functions)
