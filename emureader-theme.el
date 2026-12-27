@@ -353,6 +353,10 @@ Optional PALETTE avoids resolving the active palette again."
   "Refresh all Emureader windows after a theme change."
   (emureader-theme--refresh-all))
 
+(defun emureader-theme--after-render (&rest _arguments)
+  "Reapply the theme after a document reload replaced C window state."
+  (emureader-theme--refresh-buffer-windows))
+
 (defun emureader-theme--install-hooks ()
   "Install hooks used while `emureader-theme-mode' is enabled."
   (add-hook 'emureader-window-created-hook
@@ -365,6 +369,8 @@ Optional PALETTE avoids resolving the active palette again."
     (add-hook 'enable-theme-functions #'emureader-theme--theme-changed))
   (when (boundp 'disable-theme-functions)
     (add-hook 'disable-theme-functions #'emureader-theme--theme-changed))
+  (advice-add 'emureader--render-buffer :after
+              #'emureader-theme--after-render)
   (setq emureader-theme--hooks-installed t))
 
 (defun emureader-theme--remove-hooks ()
@@ -379,6 +385,8 @@ Optional PALETTE avoids resolving the active palette again."
     (remove-hook 'enable-theme-functions #'emureader-theme--theme-changed))
   (when (boundp 'disable-theme-functions)
     (remove-hook 'disable-theme-functions #'emureader-theme--theme-changed))
+  (advice-remove 'emureader--render-buffer
+                 #'emureader-theme--after-render)
   (setq emureader-theme--hooks-installed nil))
 
 ;;;###autoload
