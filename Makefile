@@ -111,6 +111,7 @@ endif
 LIB_NAME := emureader-dyn.$(SO)
 SRCS := $(wildcard render/*.c)
 OBJS := $(SRCS:%.c=%.o)
+HEADERS := $(wildcard render/*.h)
 
 EL_SRCS := $(filter-out .* emureader-autoloads.el,$(wildcard *.el))
 ELC := $(EL_SRCS:%.el=%.elc)
@@ -127,6 +128,8 @@ module: $(LIB_NAME)
 
 $(LIB_NAME): $(OBJS)
 	$(CC) -o $@ $^ $(LDFLAGS)
+
+$(OBJS): $(HEADERS)
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@

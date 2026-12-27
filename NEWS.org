@@ -2,6 +2,16 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.1 (fork)
+** Build
+- Track the C header files as dependencies of all render objects.  An
+  incremental build after the 0.6.0 header changed the page and window
+  state layout could otherwise reuse an old =render-theme.o= built with
+  the previous layout.  With theme mode enabled, opening a PDF could
+  then hang before the file finished loading.  The Makefile now
+  rebuilds the affected objects automatically.  If an existing build
+  is already affected, run =make clean all= once.
+
 * Version 0.6.0 (fork)
 ** Continuous scrolling
 - Add =emureader-continuous-scroll-mode=, a global minor mode that is
