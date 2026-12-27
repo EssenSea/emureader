@@ -338,6 +338,7 @@ reset_win_state(EmacsWinState *win_state)
 	win_state->continuous_strip_count = 0;
 	win_state->continuous_strip_width = 0;
 	win_state->continuous_strip_height = 0;
+	win_state->continuous_window_height = 0;
 	win_state->active_jobs = 0;
 	win_state->closing = false;
 }

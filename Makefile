@@ -154,6 +154,7 @@ gui-test: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-history-gui-tests.el
 	emacs -Q -L . -l test/emureader-continuous-gui-tests.el
 	emacs -Q -L . -l test/emureader-continuous-history-gui-tests.el
+	emacs -Q -L . -l test/emureader-continuous-window-gui-tests.el
 
 test-theme: $(LIB_NAME)
 	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
@@ -170,6 +171,7 @@ gui-test-history: $(LIB_NAME)
 gui-test-continuous: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-continuous-gui-tests.el
 	emacs -Q -L . -l test/emureader-continuous-history-gui-tests.el
+	emacs -Q -L . -l test/emureader-continuous-window-gui-tests.el
 
 clean:
 	rm -f emureader-autoloads.el

@@ -163,6 +163,7 @@ typedef struct
 	int continuous_strip_widths[3];
 	int continuous_strip_width;
 	int continuous_strip_height;
+	int continuous_window_height;
 
 	atomic_int active_jobs;
 	bool closing;
@@ -211,6 +212,9 @@ emacs_set_window_continuous(emacs_env *env, ptrdiff_t nargs,
 emacs_value
 emacs_continuous_sync(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 		      void *data);
+emacs_value
+emacs_continuous_refresh(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
+			 void *data);
 emacs_value
 emacs_continuous_page_info(emacs_env *env, ptrdiff_t nargs,
 			   emacs_value *args, void *data);

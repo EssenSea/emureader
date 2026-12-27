@@ -1244,6 +1244,10 @@ emacs_module_init(struct emacs_runtime *runtime)
 			     "emureader-dyn--continuous-sync", 0, 0,
 			     "Updates the current page and strip after scrolling.");
 
+	register_module_func(env, emacs_continuous_refresh,
+			     "emureader-dyn--continuous-refresh", 0, 0,
+			     "Refreshes continuous geometry after a window resize.");
+
 	register_module_func(env, emacs_continuous_page_info,
 			     "emureader-dyn--continuous-page-info", 0, 0,
 			     "Returns current page geometry inside the continuous strip.");

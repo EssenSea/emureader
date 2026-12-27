@@ -264,6 +264,12 @@ Zathura's multi-column page grid or Sioyek's OpenGL renderer.  The strip
 contains at most three pages, which is sufficient for a two-page
 boundary; page jumps still centre the selected page.
 
+New EmuReader windows inherit the current page and vertical reading
+position of an existing window showing the same document.  Splitting a
+window, resizing it, or opening the outline preserves the current
+page's viewport-centre anchor, and continuous windows are redisplayed
+after the layout change.
+
 Continuous mode cooperates with the other fork features:
 
 - theme colors and image policy are applied to each page before the

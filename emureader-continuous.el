@@ -19,8 +19,11 @@
 (declare-function emureader-dyn--set-window-continuous "ext:emureader-dyn.so"
 		  (enabled))
 (declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" ())
+(declare-function emureader-dyn--continuous-refresh "ext:emureader-dyn.so" ())
 
 (defvar emureader-continuous-scroll-mode)
+(defvar emureader-continuous--refresh-timer nil
+  "Pending redisplay timer used after window layout changes.")
 
 (defun emureader-continuous--window-usable-p (window)
   "Return non-nil when WINDOW currently shows an EmuReader page."
@@ -56,22 +59,100 @@ Disable it when ENABLE is nil."
 (defun emureader-continuous--post-command ()
   "Synchronise the current page after a command changed the viewport."
   (when (and emureader-continuous-scroll-mode
-             (fboundp 'emureader-dyn--continuous-sync)
-             (derived-mode-p 'emureader-mode)
-             (window-live-p (selected-window))
-             (emureader-current-doc-overlay (selected-window)))
-    (when (ignore-errors (emureader-dyn--continuous-sync))
-      (force-mode-line-update))))
+             (fboundp 'emureader-dyn--continuous-sync))
+    (emureader-continuous--refresh-geometry)
+    (when (and (derived-mode-p 'emureader-mode)
+               (window-live-p (selected-window))
+               (emureader-current-doc-overlay (selected-window)))
+      (when (ignore-errors (emureader-dyn--continuous-sync))
+        (force-mode-line-update)))))
 
 (defun emureader-continuous--window-created (window)
   "Enable continuous display in newly created EmuReader WINDOW."
   (when emureader-continuous-scroll-mode
-    (emureader-continuous--set-window window t)))
+    (let* ((source (emureader-continuous--source-window window))
+           (page (and source (emureader-current-doc-pagenumber source)))
+           (anchor (and source (emureader-continuous--viewport-anchor source))))
+      (when (and source page)
+        (with-selected-window window
+          (unless (eql page (emureader-current-doc-pagenumber window))
+            (emureader-goto-page page))))
+      (emureader-continuous--set-window window t)
+      (when (and source page
+                 (not (eql page (emureader-current-doc-pagenumber window))))
+        (with-selected-window window
+          (emureader-goto-page page)))
+      (when (and anchor
+                 (eql page (emureader-current-doc-pagenumber window)))
+        (with-selected-window window
+          (emureader-continuous--apply-anchor window anchor)))
+      (emureader-continuous--schedule-refresh))))
 
 (defun emureader-continuous--window-shown (window)
   "Enable continuous display when WINDOW shows an EmuReader buffer."
   (when emureader-continuous-scroll-mode
-    (emureader-continuous--set-window window t)))
+    (emureader-continuous--set-window window t)
+    (emureader-continuous--schedule-refresh)))
+
+(defun emureader-continuous--viewport-anchor (window)
+  "Return WINDOW's viewport-centre anchor within its current page."
+  (let ((info (ignore-errors (emureader--get-current-page-info window))))
+    (when (and info (> (nth 1 info) 0))
+      (let* ((height (float (window-body-height window t)))
+             (vscroll (float (window-vscroll window t)))
+             (page-height (float (nth 1 info)))
+             (offset-y (float (nth 3 info)))
+             (anchor (/ (+ vscroll (/ height 2.0) (- offset-y))
+                        page-height)))
+        (max 0.0 (min 1.0 anchor))))))
+
+(defun emureader-continuous--apply-anchor (window anchor)
+  "Set WINDOW's vertical position to normalized page ANCHOR."
+  (let ((info (ignore-errors (emureader--get-current-page-info window))))
+    (when (and info (> (nth 1 info) 0))
+      (let* ((height (float (window-body-height window t)))
+             (page-height (float (nth 1 info)))
+             (vscroll (- (* anchor page-height) (/ height 2.0))))
+        (emureader--set-window-page-vscroll window vscroll t)))))
+
+(defun emureader-continuous--source-window (window)
+  "Return another EmuReader window showing WINDOW's buffer, if any."
+  (let ((buffer (window-buffer window)))
+    (seq-find (lambda (candidate)
+                (and (window-live-p candidate)
+                     (not (eq candidate window))
+                     (eq (window-buffer candidate) buffer)
+                     (emureader-current-doc-overlay candidate)))
+              (get-buffer-window-list buffer nil t))))
+
+(defun emureader-continuous--schedule-refresh ()
+  "Schedule a redisplay and geometry refresh after window changes."
+  (when (and emureader-continuous-scroll-mode
+             (fboundp 'emureader-dyn--continuous-refresh)
+             (not (timerp emureader-continuous--refresh-timer)))
+    (setq emureader-continuous--refresh-timer
+          (run-at-time 0 nil #'emureader-continuous--refresh-now))))
+
+(defun emureader-continuous--refresh-now ()
+  "Recalculate continuous viewports and redisplay after window changes."
+  (setq emureader-continuous--refresh-timer nil)
+  (when emureader-continuous-scroll-mode
+    (emureader-continuous--refresh-geometry)
+    (redisplay t)))
+
+(defun emureader-continuous--refresh-geometry ()
+  "Recalculate continuous viewports after window geometry changes."
+  (when (and emureader-continuous-scroll-mode
+             (fboundp 'emureader-dyn--continuous-refresh))
+    (dolist (window (emureader-continuous--window-list))
+      (with-selected-window window
+        (ignore-errors (emureader-dyn--continuous-refresh))))
+    (force-mode-line-update t)))
+
+(defun emureader-continuous--window-size-change (&rest _arguments)
+  "Schedule a refresh after the window layout changed."
+  (emureader-continuous--refresh-geometry)
+  (emureader-continuous--schedule-refresh))
 
 (defun emureader-continuous--after-render (&rest _arguments)
   "Restore continuous display after `emureader--render-buffer'."
@@ -86,6 +167,8 @@ Disable it when ENABLE is nil."
             #'emureader-continuous--window-shown)
   (add-hook 'emureader-after-initial-display-hook
             #'emureader-continuous--enable-buffer-windows)
+  (add-hook 'window-size-change-functions
+            #'emureader-continuous--window-size-change)
   (add-hook 'post-command-hook
             #'emureader-continuous--post-command)
   (advice-add 'emureader--render-buffer :after
@@ -99,6 +182,8 @@ Disable it when ENABLE is nil."
                #'emureader-continuous--window-shown)
   (remove-hook 'emureader-after-initial-display-hook
                #'emureader-continuous--enable-buffer-windows)
+  (remove-hook 'window-size-change-functions
+               #'emureader-continuous--window-size-change)
   (remove-hook 'post-command-hook
                #'emureader-continuous--post-command)
   (advice-remove 'emureader--render-buffer
@@ -113,6 +198,9 @@ Disable it when ENABLE is nil."
 
 (defun emureader-continuous--disable-all ()
   "Disable continuous display in all EmuReader windows."
+  (when (timerp emureader-continuous--refresh-timer)
+    (cancel-timer emureader-continuous--refresh-timer)
+    (setq emureader-continuous--refresh-timer nil))
   (dolist (window (emureader-continuous--window-list))
     (emureader-continuous--set-window window nil))
   (emureader-continuous--remove-hooks))

@@ -35,6 +35,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+static double
+window_body_height_pixels (emacs_env *env);
+
 static bool
 load_page_bounds (DocState *doc_state, DocPage *dp)
 {
@@ -386,6 +389,7 @@ display_continuous_window (emacs_env *env, EmacsWinState *win_state,
   win_state->continuous_strip_offsets[count] = strip_height;
   win_state->continuous_strip_width = strip_width;
   win_state->continuous_strip_height = strip_height;
+  win_state->continuous_window_height = (int) window_body_height_pixels (env);
 
   display_img_to_overlay (env, strip_width, strip_height,
                           (char *) combined,
@@ -473,7 +477,9 @@ continuous_capture_anchor (emacs_env *env, EmacsWinState *win_state,
       int index = strip_page_index (win_state, page);
       if (index >= 0)
         {
-          double height = window_body_height_pixels (env);
+          double height = win_state->continuous_window_height > 0
+              ? win_state->continuous_window_height
+              : window_body_height_pixels (env);
           double center = window_vscroll_pixels (env) + height / 2.0;
           double page_top = win_state->continuous_strip_offsets[index];
           double page_height = win_state->continuous_strip_heights[index];
@@ -647,6 +653,51 @@ emacs_continuous_sync (emacs_env *env, ptrdiff_t nargs, emacs_value *args,
   if (vscroll > max_vscroll)
     vscroll = max_vscroll > 0 ? max_vscroll : 0;
   set_window_vscroll_pixels (env, vscroll);
+  set_current_page_number (env, page);
+  return EMACS_T;
+}
+
+emacs_value
+emacs_continuous_refresh (emacs_env *env, ptrdiff_t nargs,
+                          emacs_value *args, void *data)
+{
+  (void) nargs;
+  (void) args;
+  (void) data;
+
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
+  if (!get_emureader_current_state (env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
+  if (!win_state->continuous || win_state->continuous_strip_count <= 0)
+    return EMACS_NIL;
+  if (!continuous_ensure_layout (doc_state, win_state))
+    return EMACS_NIL;
+
+  double new_height = window_body_height_pixels (env);
+  double old_height = win_state->continuous_window_height > 0
+      ? win_state->continuous_window_height : new_height;
+  double center
+      = strip_top_absolute (win_state) + window_vscroll_pixels (env)
+        + old_height / 2.0;
+  int page = page_at_y (win_state, center);
+  if (page != win_state->current_page_number)
+    {
+      build_cache_window (doc_state, win_state, page);
+      if (!display_continuous_window (env, win_state, overlay))
+        return EMACS_NIL;
+    }
+
+  double vscroll = center - new_height / 2.0
+      - win_state->continuous_page_tops[win_state->continuous_strip_first];
+  double max_vscroll = win_state->continuous_strip_height - new_height;
+  if (vscroll < 0)
+    vscroll = 0;
+  if (vscroll > max_vscroll)
+    vscroll = max_vscroll > 0 ? max_vscroll : 0;
+  set_window_vscroll_pixels (env, vscroll);
+  win_state->continuous_window_height = (int) new_height;
   set_current_page_number (env, page);
   return EMACS_T;
 }
