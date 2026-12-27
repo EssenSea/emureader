@@ -144,6 +144,7 @@ checkdoc: $(EL_SRCS)
 test: $(LIB_NAME)
 	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
 	$(EMACS) -l test/emureader-history-tests.el -f ert-run-tests-batch-and-exit
+	$(EMACS) -l test/emureader-keymap-tests.el -f ert-run-tests-batch-and-exit
 
 gui-test: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-theme-gui-tests.el

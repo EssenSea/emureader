@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.5.1
+;; Version: 0.5.2
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -1048,6 +1048,20 @@ Keybindings:
     (add-hook 'kill-buffer-hook #'emureader--clear-doc-memory 90 t)
     (add-hook 'window-configuration-change-hook #'emureader--manage-window-overlays nil t)
     (add-hook 'window-buffer-change-functions #'emureader--handle-window-buffer-change nil t)))
+
+;; `special-mode-map' binds SPC, DEL and S-SPC to generic scrolling
+;; commands.  Emureader-mode overrides all three locally, but keeping the
+;; inherited bindings makes keymap inspection show two commands for the
+;; same key (in particular S-SPC).  Use a parent copy without those
+;; shadowed bindings so the effective binding is unambiguous.
+(defvar emureader--mode-parent-map
+  (let ((map (copy-keymap special-mode-map)))
+    (dolist (key '("SPC" "DEL" "S-SPC"))
+      (define-key map (kbd key) nil t))
+    map)
+  "Parent keymap for `emureader-mode-map' without shadowed scroll keys.")
+
+(set-keymap-parent emureader-mode-map emureader--mode-parent-map)
 
 (defun emureader-mode-line ()
   "Set custom mode-line interface when reading documents."

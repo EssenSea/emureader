@@ -2,6 +2,13 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.5.2 (fork)
+** Key bindings
+- Keep the `special-mode-map' default bindings for `SPC', `DEL' and
+  `S-SPC' out of EmuReader's inherited keymap, so keymap inspection no
+  longer shows `S-SPC' bound to both
+  `emureader-scroll-up-screen-or-prev-page' and `scroll-down-command'.
+
 * Version 0.5.1 (fork)
 ** Theme rendering
 - Avoid a MuPDF assertion in the theme image detector when a document
