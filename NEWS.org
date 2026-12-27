@@ -2,6 +2,14 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.5.1 (fork)
+** Theme rendering
+- Avoid a MuPDF assertion in the theme image detector when a document
+  contains malformed ActualText metadata.  Image detection only needs
+  image rectangles, so theme extraction now ignores ActualText
+  replacements.  This fixes Emacs aborting while paging through some
+  Adobe InDesign PDFs.
+
 * Version 0.5.0 (fork)
 ** Theme rendering
 - Add =emureader-theme-mode= for following the active Emacs theme during
