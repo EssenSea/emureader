@@ -178,7 +178,10 @@ draw_page_thread(void *arg)
 			pixmap = fz_new_pixmap_from_display_list(ctx, dp->display_list,
 								 ctm, fz_device_rgb(ctx), 0);
 
-			if (doc_state->invert)
+			if (win_state->theme_enabled)
+				emureader_apply_window_theme(ctx, pixmap, doc_state,
+							     win_state, dp, ctm);
+			else if (doc_state->invert)
 				{
 					fz_invert_pixmap_luminance(ctx, pixmap);
 					fz_gamma_pixmap(ctx, pixmap, 1 / 1.4f);
@@ -1169,6 +1172,10 @@ emacs_module_init(struct emacs_runtime *runtime)
 	register_module_func(env, emacs_doc_invert,
 			     "emureader-dyn--doc-invert", 1, 1,
 			     "Sets the document-local invert state for dark mode.");
+
+	register_module_func(env, emacs_window_set_theme,
+			     "emureader-dyn--set-window-theme", 8, 8,
+			     "Sets per-window theme colors and image strategy.");
 
 	register_module_func(env, emacs_doc_rotate,
 			     "emureader-dyn--rotate-page", 1, 1,

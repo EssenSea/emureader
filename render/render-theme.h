@@ -21,3 +21,9 @@
 #include "render-core.h"
 
 emacs_value emacs_doc_invert(emacs_env *env, ptrdiff_t nargs, emacs_value *args, void *data);
+emacs_value emacs_window_set_theme(emacs_env *env, ptrdiff_t nargs,
+				   emacs_value *args, void *data);
+
+void emureader_apply_window_theme(fz_context *ctx, fz_pixmap *pixmap,
+				  DocState *doc_state, EmacsWinState *win_state,
+				  DocPage *page, fz_matrix ctm);

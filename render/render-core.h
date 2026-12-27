@@ -59,6 +59,9 @@ typedef struct
 	int page_num;
 	fz_display_list *display_list;
 	fz_rect bbox;
+	fz_rect *image_rects;
+	int image_count;
+	bool images_loaded;
 	bool ready;
 	atomic_int refcount;
 	pthread_mutex_t mutex;
@@ -128,6 +131,16 @@ typedef struct
 
 	CachedPage *cache_window[MAX_CACHE_SIZE];
 	CachedPage *current_cached_page;
+
+	/* Per-window theme rendering.  The target colors are stored as
+	   normalized RGB values.  They are only used when theme_enabled is
+	   non-nil.  Theme colors supersede the legacy document invert flag. */
+	bool theme_enabled;
+	float theme_bg[3];
+	float theme_fg[3];
+	bool theme_keep_hue;
+	bool theme_adjust_lightness;
+	int theme_image_policy;
 
 	atomic_int active_jobs;
 	bool closing;

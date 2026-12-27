@@ -316,6 +316,16 @@ reset_win_state(EmacsWinState *win_state)
 	win_state->rotate = 0;
 	win_state->current_page_number = 0;
 	win_state->current_window_index = 0;
+	win_state->theme_enabled = false;
+	win_state->theme_bg[0] = 1.0f;
+	win_state->theme_bg[1] = 1.0f;
+	win_state->theme_bg[2] = 1.0f;
+	win_state->theme_fg[0] = 0.0f;
+	win_state->theme_fg[1] = 0.0f;
+	win_state->theme_fg[2] = 0.0f;
+	win_state->theme_keep_hue = true;
+	win_state->theme_adjust_lightness = false;
+	win_state->theme_image_policy = 2;
 	win_state->active_jobs = 0;
 	win_state->closing = false;
 }

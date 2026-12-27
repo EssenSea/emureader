@@ -156,6 +156,10 @@ drop_doc_page_display_list(DocState *state, DocPage *dp)
 		fz_drop_display_list(state->ctx, dp->display_list);
 		dp->display_list = NULL;
 	}
+	free(dp->image_rects);
+	dp->image_rects = NULL;
+	dp->image_count = 0;
+	dp->images_loaded = false;
 	dp->ready = false;
 	pthread_mutex_unlock(&dp->mutex);
 }
@@ -172,6 +176,10 @@ free_doc_pages(DocState *state)
 			fz_drop_display_list(state->ctx, dp->display_list);
 			dp->display_list = NULL;
 		}
+		free(dp->image_rects);
+		dp->image_rects = NULL;
+		dp->image_count = 0;
+		dp->images_loaded = false;
 	}
 	free(state->doc_pages);
 	state->doc_pages = NULL;
