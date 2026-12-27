@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.5.2
+;; Version: 0.6.0
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -147,6 +147,12 @@ the reader has finished its own initialization.")
 (declare-function emureader-dyn--rotate-page "ext:emureader-dyn.so" (degree))
 (declare-function emureader-dyn--window-create "ext:emureader-dyn.so" (window))
 (declare-function emureader-dyn--window-close "ext:emureader-dyn.so" (window))
+(declare-function emureader-dyn--set-window-continuous "ext:emureader-dyn.so"
+		  (enabled))
+(declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" ())
+(declare-function emureader-dyn--continuous-page-info "ext:emureader-dyn.so" ())
+
+(defvar emureader-continuous-scroll-mode)
 
 (defgroup emureader nil
   "Group for EMuReader’s customizations."
@@ -342,6 +348,53 @@ WINDOW must be a valid window and defaults to the selected one."
 	 (height (plist-get cdr-image :height)))
     (cons width height)))
 
+(defun emureader--get-current-page-info (&optional window)
+  "Return continuous display information for WINDOW, or nil.
+
+When continuous scrolling is not active for WINDOW, return nil.  The
+returned list is (PAGE-WIDTH PAGE-HEIGHT OFFSET-X OFFSET-Y STRIP-WIDTH
+STRIP-HEIGHT FIRST-PAGE STRIP-PAGE-COUNT).  Offsets are in strip pixels."
+  (when (and (fboundp 'emureader-dyn--continuous-page-info)
+             (window-live-p (or window (selected-window))))
+    (with-selected-window (or window (selected-window))
+      (ignore-errors (emureader-dyn--continuous-page-info)))))
+
+(defun emureader--get-current-page-image-size (&optional window)
+  "Return the current page image size for WINDOW as (WIDTH . HEIGHT)."
+  (if-let* ((info (emureader--get-current-page-info window)))
+      (cons (nth 0 info) (nth 1 info))
+    (emureader--get-current-doc-image-size window)))
+
+(defun emureader--set-window-page-vscroll (window vscroll &optional pixels-p)
+  "Set WINDOW's scroll relative to the current page by VSCROLL.
+
+VSCROLL is in pixels when PIXELS-P is non-nil, otherwise in lines.
+In continuous mode the current page's offset inside the displayed
+page strip is added automatically."
+  (let ((info (emureader--get-current-page-info window)))
+    (if info
+        (let* ((page-offset (nth 3 info))
+               (strip-height (nth 5 info))
+               (window-height (window-body-height window t))
+               (pixel-vscroll
+                (if pixels-p
+                    vscroll
+                  (* vscroll
+                     (if (and (window-live-p window)
+                              (> (window-body-height window) 0))
+                         (/ (float (window-body-height window t))
+                            (window-body-height window))
+                       1.0))))
+               (target (+ page-offset pixel-vscroll))
+               (maximum (- strip-height window-height)))
+          (set-window-vscroll
+           window
+           (max 0 (min target (max 0 maximum)))
+           t))
+      (if pixels-p
+          (set-window-vscroll window vscroll t)
+        (emureader--set-window-vscroll window vscroll)))))
+
 (defun emureader-doc-scale-page (factor)
   "Scales the page by a given FACTOR.
 
@@ -379,18 +432,18 @@ Optionally scale it by the SCALING-FACTOR.  Scales on selected window."
 (defun emureader-fit-to-height ()
   "Scale the current page in the selected window to fit its height."
   (interactive)
-  (let* ((image-height (cdr (emureader--get-current-doc-image-size)))
+  (let* ((image-height (cdr (emureader--get-current-page-image-size)))
 	 (pixel-window-height (window-body-height nil t))
 	 (unscaled-height (/ image-height (emureader-current-doc-scale-value)))
 	 (scaling-factor (/ pixel-window-height unscaled-height)))
     (emureader-doc-scale-page scaling-factor)
     (emureader--center-page)
-    (emureader--set-window-vscroll nil 0)))
+    (emureader--set-window-page-vscroll nil 0 t)))
 
 (defun emureader-fit-to-width ()
   "Scale the current page in the selected window to fit its width."
   (interactive)
-  (let* ((image-width (car (emureader--get-current-doc-image-size)))
+  (let* ((image-width (car (emureader--get-current-page-image-size)))
 	 (pixel-window-width (window-body-width nil t))
 	 (unscaled-width (/ image-width (emureader-current-doc-scale-value)))
 	 (scaling-factor (/ pixel-window-width unscaled-width)))
@@ -595,13 +648,15 @@ Only scrolls when the document page width is larger then the window width."
 AMOUNT defaults to 1."
   (interactive "p")
   (or amount (setq amount 1))
-  (when-let* ((_ (and (= 0 (emureader-scroll-up amount))
-		      (emureader--non-queue-previous-page))) ; if succeeds
-	      (image-height (cdr (emureader--get-current-doc-image-size)))
-	      (pixel-window-height (window-body-height nil t))
-	      (bottom-most-scroll-pixel
-	       (- image-height pixel-window-height)))
-    (emureader--set-window-vscroll nil bottom-most-scroll-pixel t)))
+  (if (bound-and-true-p emureader-continuous-scroll-mode)
+      (emureader-scroll-up amount)
+    (when-let* ((_ (and (= 0 (emureader-scroll-up amount))
+			(emureader--non-queue-previous-page))) ; if succeeds
+		(image-height (cdr (emureader--get-current-doc-image-size)))
+		(pixel-window-height (window-body-height nil t))
+		(bottom-most-scroll-pixel
+		 (- image-height pixel-window-height)))
+      (emureader--set-window-vscroll nil bottom-most-scroll-pixel t))))
 
 (emureader--define-queue-command scroll-down-or-next-page (&optional amount)
   "Scroll down the current page by AMOUNT, otherwise switch to the next page.
@@ -609,11 +664,13 @@ AMOUNT defaults to 1."
 AMOUNT defaults to 1."
   (interactive "p")
   (or amount (setq amount 1))
-  (when (and (= 0 (ceiling ; At the end of the page, the scroll is not
-			   ; calculated as a perfect 0.
-		   (emureader-scroll-down amount)))
-	     (emureader--non-queue-next-page)) ; if succeeds
-    (emureader--set-window-vscroll nil 0)))
+  (if (bound-and-true-p emureader-continuous-scroll-mode)
+      (emureader-scroll-down amount)
+    (when (and (= 0 (ceiling ; At the end of the page, the scroll is not
+			     ; calculated as a perfect 0.
+		     (emureader-scroll-down amount)))
+	       (emureader--non-queue-next-page)) ; if succeeds
+      (emureader--set-window-vscroll nil 0))))
 
 (emureader--define-queue-command scroll-up-screen-or-prev-page ()
   "Scroll up the current page by screen, otherwise switch to the previous page."

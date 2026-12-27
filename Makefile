@@ -117,7 +117,7 @@ ELC := $(EL_SRCS:%.el=%.elc)
 CHECKDOCC_SRCS := $(filter-out emureader-pkg.el,$(EL_SRCS))
 
 .PHONY: all clean checkdoc autoloads module test test-theme test-history
-.PHONY: gui-test gui-test-theme gui-test-history
+.PHONY: gui-test gui-test-theme gui-test-history gui-test-continuous
 
 all: emureader-autoloads.el checkdoc $(ELC) $(LIB_NAME)
 
@@ -149,6 +149,8 @@ test: $(LIB_NAME)
 gui-test: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-theme-gui-tests.el
 	emacs -Q -L . -l test/emureader-history-gui-tests.el
+	emacs -Q -L . -l test/emureader-continuous-gui-tests.el
+	emacs -Q -L . -l test/emureader-continuous-history-gui-tests.el
 
 test-theme: $(LIB_NAME)
 	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
@@ -161,6 +163,10 @@ gui-test-theme: $(LIB_NAME)
 
 gui-test-history: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-history-gui-tests.el
+
+gui-test-continuous: $(LIB_NAME)
+	emacs -Q -L . -l test/emureader-continuous-gui-tests.el
+	emacs -Q -L . -l test/emureader-continuous-history-gui-tests.el
 
 clean:
 	rm -f emureader-autoloads.el

@@ -2,6 +2,23 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.0 (fork)
+** Continuous scrolling
+- Add =emureader-continuous-scroll-mode=, a global minor mode that is
+  off by default.  It displays a vertical strip of the current page and
+  its immediate neighbours, so the bottom of one page and the top of
+  the following page can be visible while scrolling.
+- Track the current page as the page containing the viewport centre.
+  Page navigation still centres the selected page, and the ordinary
+  scrolling commands cross page boundaries without an atomic page
+  replacement.
+- Reuse the existing renderer page cache and per-window theme output.
+  The strip is composed from rendered page images instead of adding a
+  second rendering pipeline.
+- Store and restore reading-history anchors relative to the current
+  page, and keep =emureader-fit-content= operating on the current page
+  rather than the whole strip.
+
 * Version 0.5.2 (fork)
 ** Key bindings
 - Keep the `special-mode-map' default bindings for `SPC', `DEL' and

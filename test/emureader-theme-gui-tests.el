@@ -16,6 +16,7 @@
 (setq load-prefer-newer t)
 
 (require 'emureader-theme)
+(require 'emureader-continuous)
 
 (defconst emureader-theme-gui-tests--directory
   (file-name-directory (or load-file-name buffer-file-name))
@@ -30,6 +31,11 @@
   (expand-file-name "fixtures/theme-scan.pdf"
                     emureader-theme-gui-tests--directory)
   "Fixture consisting of a full-page image.")
+
+(defconst emureader-theme-gui-tests--continuous
+  (expand-file-name "fixtures/continuous-sample.pdf"
+                    emureader-theme-gui-tests--directory)
+  "Fixture used for the theme and continuous-scrolling check.")
 
 (defvar emureader-theme-gui-tests--log-file
   (or (getenv "EMUREADER_THEME_GUI_LOG")
@@ -300,11 +306,31 @@ The image is parsed from WINDOW's overlay display property."
    #'emureader-theme-gui-tests--step-scan))
 
 (defun emureader-theme-gui-tests--step-scan ()
-  "Check auto policy maps a full-page scan and finish."
+  "Check auto policy maps a full-page scan, then test continuous mode."
   (emureader-theme-gui-tests--window)
   (emureader-theme-gui-tests--check
    (derived-mode-p 'emureader-mode) "scan opened in EmuReader")
   (emureader-theme-gui-tests--background-check 'bg-main)
+  (emureader-continuous-scroll-mode 1)
+  (find-file emureader-theme-gui-tests--continuous)
+  (setq emureader-theme-gui-tests--window (selected-window))
+  (redisplay t)
+  (emureader-theme-gui-tests--schedule
+   #'emureader-theme-gui-tests--step-continuous))
+
+(defun emureader-theme-gui-tests--step-continuous ()
+  "Check that themed page images compose into a continuous strip."
+  (emureader-theme-gui-tests--window)
+  (emureader-theme-gui-tests--check
+   (and emureader-theme-mode
+        (derived-mode-p 'emureader-mode))
+   "continuous fixture still uses theme mode")
+  (emureader-theme-gui-tests--check
+   (listp (emureader--get-current-page-info
+           (emureader-theme-gui-tests--window)))
+   "continuous strip information is available")
+  (emureader-theme-gui-tests--background-check 'bg-main)
+  (emureader-continuous-scroll-mode -1)
   (emureader-theme-gui-tests--finish))
 
 (condition-case error

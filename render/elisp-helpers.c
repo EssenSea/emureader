@@ -326,6 +326,18 @@ reset_win_state(EmacsWinState *win_state)
 	win_state->theme_keep_hue = true;
 	win_state->theme_adjust_lightness = false;
 	win_state->theme_image_policy = 2;
+	win_state->continuous = false;
+	win_state->continuous_layout_valid = false;
+	win_state->continuous_layout_resolution = 0.0f;
+	win_state->continuous_layout_rotate = 0;
+	win_state->continuous_layout_frame_scale = 0.0f;
+	win_state->continuous_page_tops = NULL;
+	win_state->continuous_page_heights = NULL;
+	win_state->continuous_page_widths = NULL;
+	win_state->continuous_strip_first = 0;
+	win_state->continuous_strip_count = 0;
+	win_state->continuous_strip_width = 0;
+	win_state->continuous_strip_height = 0;
 	win_state->active_jobs = 0;
 	win_state->closing = false;
 }
@@ -772,6 +784,18 @@ display_cached_page(emacs_env *env, CachedPage *cp, emacs_value overlay)
 	if (!cp)
 		return false;
 
+	EmacsWinState *win_state = get_win_state_ptr(env, overlay);
+	if (win_state && win_state->continuous)
+		{
+			if (!display_continuous_window(env, win_state, overlay))
+				{
+					emacs_message(env,
+						      "Failed to display the continuous page strip.");
+					return false;
+				}
+			return true;
+		}
+
 	// Get data of the page without race conditions
 	pthread_mutex_lock(&cp->mutex);
 	if (cp->status != PAGE_STATUS_READY || !cp->img_data)
@@ -819,6 +843,8 @@ render_and_display_page(emacs_env *env, DocState *doc_state,
 			emacs_message(env, "Failed to display the rendered page.");
 			return EMACS_NIL;
 		}
+	if (win_state->continuous)
+		continuous_center_current_page(env, win_state);
 
 	set_current_page_number(env, win_state->current_page_number);
 	set_current_render_status(env);

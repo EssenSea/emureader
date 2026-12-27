@@ -384,7 +384,9 @@ entries are preserved."
 (defun emureader-history--image-size (window)
   "Return the current page image size for WINDOW as (WIDTH . HEIGHT)."
   (let ((size (ignore-errors
-                (emureader--get-current-doc-image-size window))))
+                (if (fboundp 'emureader--get-current-page-image-size)
+                    (emureader--get-current-page-image-size window)
+                  (emureader--get-current-doc-image-size window)))))
     (when (and (consp size)
                (numberp (car size))
                (numberp (cdr size))
@@ -394,8 +396,13 @@ entries are preserved."
 
 (defun emureader-history--window-anchor (window image)
   "Return the normalized viewport-center anchor for WINDOW and IMAGE."
-  (let* ((image-width (float (car image)))
+  (let* ((info (ignore-errors
+                 (and (fboundp 'emureader--get-current-page-info)
+                      (emureader--get-current-page-info window))))
+         (image-width (float (car image)))
          (image-height (float (cdr image)))
+         (page-offset-x (if info (float (nth 2 info)) 0.0))
+         (page-offset-y (if info (float (nth 3 info)) 0.0))
          (window-width (window-body-width window t))
          (window-height (window-body-height window t))
          (prefix (or (ignore-errors
@@ -410,9 +417,10 @@ entries are preserved."
                (> window-height 0)
                (> pixel-per-column 0))
       (let ((x (/ (+ (- (/ window-width 2.0) prefix)
-                     (* hscroll pixel-per-column))
+                     (* hscroll pixel-per-column)
+                     (- page-offset-x))
                   image-width))
-            (y (/ (+ vscroll (/ window-height 2.0))
+            (y (/ (+ vscroll (/ window-height 2.0) (- page-offset-y))
                   image-height)))
         (vector (max 0.0 (min 1.0 x))
                 (max 0.0 (min 1.0 y)))))))
@@ -458,10 +466,16 @@ entries are preserved."
 (defun emureader-history--restore-anchor (window anchor)
   "Restore normalized ANCHOR in WINDOW."
   (when (emureader-history--valid-anchor-p anchor)
-    (let ((image (emureader-history--image-size window)))
+    (let ((image (emureader-history--image-size window))
+          (info (ignore-errors
+                  (and (fboundp 'emureader--get-current-page-info)
+                       (emureader--get-current-page-info window)))))
       (when image
         (let* ((image-width (float (car image)))
                (image-height (float (cdr image)))
+               (page-offset-x (if info (float (nth 2 info)) 0.0))
+               (page-offset-y (if info (float (nth 3 info)) 0.0))
+               (strip-height (if info (float (nth 5 info)) image-height))
                (window-width (window-body-width window t))
                (window-height (window-body-height window t))
                (pixel-per-column (or (ignore-errors
@@ -469,10 +483,12 @@ entries are preserved."
                                      1.0))
                (target-hscroll
                 (/ (- (/ window-width 2.0)
+                      page-offset-x
                       (* (aref anchor 0) image-width))
                    pixel-per-column))
                (target-vscroll
-                (- (* (aref anchor 1) image-height)
+                (- (+ page-offset-y
+                      (* (aref anchor 1) image-height))
                    (/ window-height 2.0))))
           (when (and (> window-width 0)
                      (> window-height 0)
@@ -483,7 +499,7 @@ entries are preserved."
               (set-window-vscroll
                window
                (max 0 (min (round target-vscroll)
-                           (max 0 (- image-height window-height))))
+                           (max 0 (- strip-height window-height))))
                t))))))))
 
 (defun emureader-history--extra-restore (window extra)

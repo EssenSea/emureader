@@ -69,6 +69,7 @@ load_page_dl(DocState *state, DocPage *dp)
 		{
 			loaded_page = fz_load_page(ctx, state->doc, dp->page_num);
 			dp->bbox = fz_bound_page(ctx, loaded_page);
+			dp->bounds_loaded = true;
 			dp->display_list =
 				fz_new_display_list_from_page(ctx, loaded_page);
 			dp->ready = true;
@@ -548,6 +549,7 @@ emacs_load_doc(emacs_env *env, ptrdiff_t nargs, emacs_value *args, void *data)
 
 			dp->page_num = i;
 			dp->display_list = NULL;
+			dp->bounds_loaded = false;
 			dp->ready = false;
 			atomic_init(&dp->refcount, 0);
 
@@ -929,6 +931,10 @@ emacs_doc_scale_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 
 	// Calculate the clamped scale factor to return to Elisp
 	double scale_clamped = new_res / 72.0;
+	int continuous_page = win_state->current_page_number;
+	float continuous_anchor = 0.5f;
+	continuous_capture_anchor(env, win_state, &continuous_page,
+				  &continuous_anchor);
 
 	wait_for_win_jobs(win_state);
 	if (win_state->resolution != new_res)
@@ -950,6 +956,9 @@ emacs_doc_scale_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 			emacs_message(env, "Failed to display the rendered page.");
 			return EMACS_NIL;
 		}
+	if (win_state->continuous)
+		continuous_restore_anchor(env, win_state, continuous_page,
+					  continuous_anchor);
 	set_current_render_status(env);
 
 	return env->make_float(env, scale_clamped);
@@ -982,6 +991,10 @@ emacs_doc_rotate(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 		return EMACS_NIL;
 
 	int rotation_deg = env->extract_integer(env, args[0]);
+	int continuous_page = win_state->current_page_number;
+	float continuous_anchor = 0.5f;
+	continuous_capture_anchor(env, win_state, &continuous_page,
+				  &continuous_anchor);
 	wait_for_win_jobs(win_state);
 
 	int new_rotate = (win_state->rotate + rotation_deg) % 360;
@@ -1008,6 +1021,9 @@ emacs_doc_rotate(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 			emacs_message(env, "Failed to display the rendered page.");
 			return EMACS_NIL;
 		}
+	if (win_state->continuous)
+		continuous_restore_anchor(env, win_state, continuous_page,
+					  continuous_anchor);
 
 	set_current_render_status(env);
 	return EMACS_T;
@@ -1219,6 +1235,18 @@ emacs_module_init(struct emacs_runtime *runtime)
 	register_module_func(env, emacs_doc_window_close,
 			     "emureader-dyn--window-close", 1, 1,
 			     "Frees EmacsWinState.");
+
+	register_module_func(env, emacs_set_window_continuous,
+			     "emureader-dyn--set-window-continuous", 1, 1,
+			     "Enables or disables continuous page display.");
+
+	register_module_func(env, emacs_continuous_sync,
+			     "emureader-dyn--continuous-sync", 0, 0,
+			     "Updates the current page and strip after scrolling.");
+
+	register_module_func(env, emacs_continuous_page_info,
+			     "emureader-dyn--continuous-page-info", 0, 0,
+			     "Returns current page geometry inside the continuous strip.");
 
 	// Register buffer-local variables.
 	permanent_buffer_local_var(env, "emureader-current-doc-pagecount");

@@ -1,0 +1,34 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{lmodern}
+\pagestyle{plain}
+\begin{document}
+\section*{Continuous scrolling test}
+This is the first page of the continuous scrolling fixture. It contains
+enough text to make the page layout visible when pages are stacked.
+
+Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod
+tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam,
+quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo
+consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse
+cillum dolore eu fugiat nulla pariatur.
+
+\newpage
+\section*{Second page}
+This is the second page. When continuous scrolling is enabled, the bottom of
+this page and the top of the third page should be visible together while the
+viewport crosses the page boundary.
+
+Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod
+tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam,
+quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo
+consequat.
+
+\newpage
+\section*{Third page}
+This is the third page. It is the last page of the fixture, so scrolling past
+the end should stop without exposing a gap.
+
+Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod
+tempor incididunt ut labore et dolore magna aliqua.
+\end{document}

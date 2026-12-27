@@ -292,6 +292,7 @@ free_cache_window(EmacsWinState *win_state)
 		}
 
 	win_state->current_cached_page = NULL;
+	free_continuous_layout(win_state);
 }
 
 void

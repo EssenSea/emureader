@@ -59,6 +59,7 @@ typedef struct
 	int page_num;
 	fz_display_list *display_list;
 	fz_rect bbox;
+	bool bounds_loaded;
 	fz_rect *image_rects;
 	int image_count;
 	bool images_loaded;
@@ -142,6 +143,27 @@ typedef struct
 	bool theme_adjust_lightness;
 	int theme_image_policy;
 
+	/* Continuous vertical scrolling support.  The layout arrays describe
+	   page image geometry in Emacs pixels at the window's current
+	   resolution and rotation.  The strip describes the currently
+	   displayed window of pages around current_page_number. */
+	bool continuous;
+	bool continuous_layout_valid;
+	float continuous_layout_resolution;
+	int continuous_layout_rotate;
+	float continuous_layout_frame_scale;
+	int *continuous_page_tops;
+	int *continuous_page_heights;
+	int *continuous_page_widths;
+	int continuous_strip_first;
+	int continuous_strip_count;
+	int continuous_strip_pages[3];
+	int continuous_strip_offsets[4];
+	int continuous_strip_heights[3];
+	int continuous_strip_widths[3];
+	int continuous_strip_width;
+	int continuous_strip_height;
+
 	atomic_int active_jobs;
 	bool closing;
 } EmacsWinState;
@@ -152,6 +174,23 @@ void *
 draw_page_thread(void *arg);
 void
 build_cache_window(DocState *doc_state, EmacsWinState *win_state, int n);
+
+/* Continuous vertical scrolling operations. */
+void
+free_continuous_layout(EmacsWinState *win_state);
+int
+continuous_ensure_layout(DocState *doc_state, EmacsWinState *win_state);
+bool
+display_continuous_window(emacs_env *env, EmacsWinState *win_state,
+			  emacs_value overlay);
+void
+continuous_center_current_page(emacs_env *env, EmacsWinState *win_state);
+void
+continuous_capture_anchor(emacs_env *env, EmacsWinState *win_state,
+			  int *page_out, float *anchor_out);
+void
+continuous_restore_anchor(emacs_env *env, EmacsWinState *win_state,
+			  int page, float anchor);
 void
 slide_cache_window_forward(DocState *state, EmacsWinState *win_state);
 void
@@ -166,6 +205,15 @@ emacs_doc_window_create(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 emacs_value
 emacs_doc_window_close(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 		       void *data);
+emacs_value
+emacs_set_window_continuous(emacs_env *env, ptrdiff_t nargs,
+			    emacs_value *args, void *data);
+emacs_value
+emacs_continuous_sync(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
+		      void *data);
+emacs_value
+emacs_continuous_page_info(emacs_env *env, ptrdiff_t nargs,
+			   emacs_value *args, void *data);
 emacs_value
 emacs_next_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args, void *data);
 emacs_value

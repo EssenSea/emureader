@@ -238,6 +238,41 @@ registers with the history extension so its automatic fit mode and last
 choice of scope/axis are saved and restored as part of the view.  Its
 after-fit hook also notifies history that the view changed.
 
+** Continuous Scrolling
+The optional =emureader-continuous-scroll-mode= displays consecutive
+pages in a single vertical strip.  It is a global minor mode and is off
+by default:
+
+#+begin_src emacs-lisp
+  (require 'emureader-continuous)
+  (emureader-continuous-scroll-mode 1)
+#+end_src
+
+The C renderer keeps a single-column page layout and displays a sliding
+strip of the current page and its immediate neighbours.  The current
+page is the page containing the viewport centre, so the page number and
+mode-line update as the viewport crosses a page boundary.  While the
+bottom of the current page and the top of the next page are in view,
+both page images are part of the same displayed strip.  Existing
+scrolling commands continue to work; =SPC=, =DEL=, mouse-wheel and
+screen scrolling no longer jump atomically between pages.
+
+This implementation follows the continuous coordinate approach used by
+Sioyek and the separated page-layout geometry used by Zathura, but
+reuses EmuReader's page cache and theme renderer.  It does not implement
+Zathura's multi-column page grid or Sioyek's OpenGL renderer.  The strip
+contains at most three pages, which is sufficient for a two-page
+boundary; page jumps still centre the selected page.
+
+Continuous mode cooperates with the other fork features:
+
+- theme colors and image policy are applied to each page before the
+  page strip is composed;
+- reading history saves the viewport-centre anchor relative to the
+  current page;
+- =emureader-fit-content= uses the current page image size and
+  page-relative scrolling when the mode is active.
+
 * How It Works
 This package is entirely distinct from =DocView= and =pdf-tools= in both its architecture and implementation. It leverages Emacs’ dynamic/native modules which allows it to interoperate with other programming languages outside of its Emacs Lisp environment.
 
