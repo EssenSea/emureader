@@ -204,6 +204,7 @@ While the theme mode is enabled, its color mapping supersedes the
 legacy =emureader-dark-mode= inversion.  The hue, lightness and image
 preservation rules are based on the recolor settings and image masks
 used by Zathura (Zlib license) and Sioyek (GPL-3.0-or-later).
+See [[file:LICENSES/Zlib.txt][LICENSES/Zlib.txt]] for the Zathura notice.
 
 ** Reading History
 The optional =emureader-history-mode= records the last view of every
