@@ -231,7 +231,9 @@ as bookmarks take precedence over automatic restoration.  While history
 mode is enabled, EmuReader's legacy save-place integration stays out of
 the way to avoid two competing restore mechanisms.
 
-When the separate =emureader-fit-content= package is installed, it
+When the separate
+[[https://github.com/EssenSea/emureader-fit-content][emureader-fit-content]]
+package is installed, it
 registers with the history extension so its automatic fit mode and last
 choice of scope/axis are saved and restored as part of the view.  Its
 after-fit hook also notifies history that the view changed.
