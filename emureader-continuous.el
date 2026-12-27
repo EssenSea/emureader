@@ -20,10 +20,13 @@
 		  (enabled))
 (declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" ())
 (declare-function emureader-dyn--continuous-refresh "ext:emureader-dyn.so" ())
+(declare-function emureader-dyn--goto-page "ext:emureader-dyn.so" (page))
 
 (defvar emureader-continuous-scroll-mode)
 (defvar emureader-continuous--refresh-timer nil
   "Pending redisplay timer used after window layout changes.")
+(defvar emureader-continuous--saved-max-image-size 'unset
+  "Saved `max-image-size' value for continuous mode.")
 
 (defun emureader-continuous--window-usable-p (window)
   "Return non-nil when WINDOW currently shows an EmuReader page."
@@ -76,17 +79,22 @@ Disable it when ENABLE is nil."
       (when (and source page)
         (with-selected-window window
           (unless (eql page (emureader-current-doc-pagenumber window))
-            (emureader-goto-page page))))
+            (emureader-continuous--goto-page page))))
       (emureader-continuous--set-window window t)
       (when (and source page
                  (not (eql page (emureader-current-doc-pagenumber window))))
         (with-selected-window window
-          (emureader-goto-page page)))
+          (emureader-continuous--goto-page page)))
       (when (and anchor
                  (eql page (emureader-current-doc-pagenumber window)))
         (with-selected-window window
           (emureader-continuous--apply-anchor window anchor)))
       (emureader-continuous--schedule-refresh))))
+
+(defun emureader-continuous--goto-page (page)
+  "Go to PAGE without marking an explicit history position."
+  (emureader-dyn--goto-page (1- page))
+  (emureader--center-page))
 
 (defun emureader-continuous--window-shown (window)
   "Enable continuous display when WINDOW shows an EmuReader buffer."
@@ -191,6 +199,13 @@ Disable it when ENABLE is nil."
 
 (defun emureader-continuous--enable-all ()
   "Enable continuous display in all EmuReader windows."
+  (when (eq emureader-continuous--saved-max-image-size 'unset)
+    (setq emureader-continuous--saved-max-image-size max-image-size)
+    (when (and (numberp max-image-size)
+               (< max-image-size 30.0))
+      ;; A three-page strip at a page fitted to a wide window can exceed
+      ;; Emacs' default ten-times-frame limit.
+      (setq max-image-size 30.0)))
   (emureader-continuous--install-hooks)
   (emureader-continuous--enable-buffer-windows)
   (dolist (window (emureader-continuous--window-list))
@@ -203,7 +218,10 @@ Disable it when ENABLE is nil."
     (setq emureader-continuous--refresh-timer nil))
   (dolist (window (emureader-continuous--window-list))
     (emureader-continuous--set-window window nil))
-  (emureader-continuous--remove-hooks))
+  (emureader-continuous--remove-hooks)
+  (unless (eq emureader-continuous--saved-max-image-size 'unset)
+    (setq max-image-size emureader-continuous--saved-max-image-size
+          emureader-continuous--saved-max-image-size 'unset)))
 
 ;;;###autoload
 (define-minor-mode emureader-continuous-scroll-mode

@@ -241,6 +241,40 @@
            emureader-continuous-window-gui-tests--anchor))
      "outline keeps the PDF window anchor: %S"
      (and window (emureader-continuous-window-gui-tests--anchor window))))
+  (emureader-continuous-window-gui-tests--schedule
+   #'emureader-continuous-window-gui-tests--step-switch-away 0.5))
+
+(defun emureader-continuous-window-gui-tests--step-switch-away ()
+  "Switch the PDF window to a non-EmuReader buffer."
+  (let ((window (get-buffer-window
+                 (get-file-buffer
+                  emureader-continuous-window-gui-tests--fixture) t)))
+    (delete-other-windows window)
+    (set-window-buffer window (get-buffer-create " *emu-window-test*")))
+  (emureader-continuous-window-gui-tests--schedule
+   #'emureader-continuous-window-gui-tests--step-switch-back 0.6))
+
+(defun emureader-continuous-window-gui-tests--step-switch-back ()
+  "Display the PDF buffer again and check that an overlay is created."
+  (let* ((buffer (get-file-buffer
+                  emureader-continuous-window-gui-tests--fixture))
+         (window (get-buffer-window buffer t)))
+    (unless window
+      (setq window (selected-window))
+      (set-window-buffer window buffer))
+    (select-window window)
+    (emureader-continuous-window-gui-tests--schedule
+     #'emureader-continuous-window-gui-tests--step-switched 0.8)))
+
+(defun emureader-continuous-window-gui-tests--step-switched ()
+  "Check that showing the PDF again has a valid overlay and page."
+  (let* ((window (emureader-continuous-window-gui-tests--window))
+         (info (emureader--get-current-page-info window)))
+    (emureader-continuous-window-gui-tests--check
+     (emureader-current-doc-overlay window)
+     "returning to the PDF window creates an overlay")
+    (emureader-continuous-window-gui-tests--check
+     info "returning to the PDF window has continuous geometry"))
   (emureader-continuous-window-gui-tests--finish))
 
 (defun emureader-continuous-window-gui-tests--start ()

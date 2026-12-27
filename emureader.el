@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.6.2
+;; Version: 0.6.3
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -343,10 +343,14 @@ other file format will simply not show up as a candidate."
   "Get the dimensions of the page in WINDOW.
 
 WINDOW must be a valid window and defaults to the selected one."
-  (let* ((cdr-image (cdr (overlay-get (emureader-current-doc-overlay window) 'display)))
-	 (width (plist-get cdr-image :width))
-	 (height (plist-get cdr-image :height)))
-    (cons width height)))
+  (when-let* ((window (or window (selected-window)))
+	      (overlay (emureader-current-doc-overlay window))
+	      ((overlayp overlay)))
+    (let* ((cdr-image (cdr (overlay-get overlay 'display)))
+	   (width (plist-get cdr-image :width))
+	   (height (plist-get cdr-image :height)))
+      (when (and (numberp width) (numberp height))
+	(cons width height)))))
 
 (defun emureader--get-current-page-info (&optional window)
   "Return continuous display information for WINDOW, or nil.
@@ -357,7 +361,9 @@ STRIP-HEIGHT FIRST-PAGE STRIP-PAGE-COUNT).  Offsets are in strip pixels."
   (when (and (fboundp 'emureader-dyn--continuous-page-info)
              (window-live-p (or window (selected-window))))
     (with-selected-window (or window (selected-window))
-      (ignore-errors (emureader-dyn--continuous-page-info)))))
+      (when (and (bound-and-true-p emureader-current-doc-state-ptr)
+                 (emureader-current-doc-overlay (or window (selected-window))))
+        (ignore-errors (emureader-dyn--continuous-page-info))))))
 
 (defun emureader--get-current-page-image-size (&optional window)
   "Return the current page image size for WINDOW as (WIDTH . HEIGHT)."
@@ -432,23 +438,35 @@ Optionally scale it by the SCALING-FACTOR.  Scales on selected window."
 (defun emureader-fit-to-height ()
   "Scale the current page in the selected window to fit its height."
   (interactive)
-  (let* ((image-height (cdr (emureader--get-current-page-image-size)))
-	 (pixel-window-height (window-body-height nil t))
-	 (unscaled-height (/ image-height (emureader-current-doc-scale-value)))
-	 (scaling-factor (/ pixel-window-height unscaled-height)))
-    (emureader-doc-scale-page scaling-factor)
-    (emureader--center-page)
-    (emureader--set-window-page-vscroll nil 0 t)))
+  (when-let* ((image (emureader--get-current-page-image-size))
+	      (image-height (cdr image))
+	      (scale (emureader-current-doc-scale-value))
+	      (_ (and (numberp image-height)
+		      (> image-height 0)
+		      (numberp scale)
+		      (> scale 0))))
+    (let* ((pixel-window-height (window-body-height nil t))
+	   (unscaled-height (/ image-height scale))
+	   (scaling-factor (/ pixel-window-height unscaled-height)))
+      (emureader-doc-scale-page scaling-factor)
+      (emureader--center-page)
+      (emureader--set-window-page-vscroll nil 0 t))))
 
 (defun emureader-fit-to-width ()
   "Scale the current page in the selected window to fit its width."
   (interactive)
-  (let* ((image-width (car (emureader--get-current-page-image-size)))
-	 (pixel-window-width (window-body-width nil t))
-	 (unscaled-width (/ image-width (emureader-current-doc-scale-value)))
-	 (scaling-factor (/ pixel-window-width unscaled-width)))
-    (emureader-doc-scale-page scaling-factor)
-    (emureader--center-page)))
+  (when-let* ((image (emureader--get-current-page-image-size))
+	      (image-width (car image))
+	      (scale (emureader-current-doc-scale-value))
+	      (_ (and (numberp image-width)
+		      (> image-width 0)
+		      (numberp scale)
+		      (> scale 0))))
+    (let* ((pixel-window-width (window-body-width nil t))
+	   (unscaled-width (/ image-width scale))
+	   (scaling-factor (/ pixel-window-width unscaled-width)))
+      (emureader-doc-scale-page scaling-factor)
+      (emureader--center-page))))
 
 (defun emureader--get-pixel-per-col (&optional window)
   "Get the no of pixels per column for WINDOW.
@@ -910,7 +928,12 @@ It is hooked to `window-configuration-change-hook' to keep detecting."
       (emureader-dyn--window-create window)
       ;; Scale first so goto-page renders and centers once at the final scale.
       (emureader-doc-scale-page emureader--recent-scale-fallback)
-      (emureader-goto-page (or emureader--recent-pagenumber-fallback 1))
+      ;; Use the native entry point here: this is window initialization,
+      ;; not an explicit user jump, so reading history must not treat it
+      ;; as overriding the saved position.
+      (emureader-dyn--goto-page
+       (1- (or emureader--recent-pagenumber-fallback 1)))
+      (emureader--center-page)
       (run-hook-with-args 'emureader-window-created-hook window))))
 
 (defun emureader--window-close-function (overlay)
@@ -923,18 +946,21 @@ It is hooked to `window-configuration-change-hook' to keep detecting."
   "Handle overlay state when WINDOW's buffer changes.
 Cleans up stale overlays if the window switched to a different buffer,
 and ensures a valid overlay exists if the new buffer is a emureader buffer."
-  (when-let* ((_ (windowp window))
-	      (overlay (window-parameter window 'overlay))
-	      (_ (overlayp overlay)))
-    (unless (eq (overlay-buffer overlay) (window-buffer window))
-      ;; Overlay belongs to a different buffer. Clean it up.
-      (emureader-dyn--window-close overlay)
-      (set-window-parameter window 'overlay nil))
-    ;; If the new buffer is a emureader buffer and lacks an overlay, create one.
-    (when (with-current-buffer (window-buffer window)
-            (derived-mode-p 'emureader-mode))
-      (unless (window-parameter window 'overlay)
-        (emureader--window-create-function window))))
+  (when (windowp window)
+    (let ((overlay (window-parameter window 'overlay)))
+      (when (and overlay (not (overlayp overlay)))
+	(set-window-parameter window 'overlay nil))
+      (when (and (overlayp overlay)
+		 (not (eq (overlay-buffer overlay) (window-buffer window))))
+	;; Overlay belongs to a different buffer. Clean it up.
+	(emureader-dyn--window-close overlay)
+	(set-window-parameter window 'overlay nil))
+      ;; If the new buffer is a emureader buffer and lacks an overlay,
+      ;; create one even when the window had no overlay before.
+      (when (with-current-buffer (window-buffer window)
+	      (derived-mode-p 'emureader-mode))
+	(unless (window-parameter window 'overlay)
+	  (emureader--window-create-function window)))))
   (when (and (window-live-p window)
              (with-current-buffer (window-buffer window)
                (derived-mode-p 'emureader-mode)))

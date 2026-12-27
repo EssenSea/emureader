@@ -2,6 +2,22 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.3 (fork)
+** Window and history fixes
+- Create an EmuReader overlay when a window changes from a non-reader
+  buffer back to an EmuReader buffer.  Windows that had no overlay
+  previously skipped initialization and caused blank pages and history
+  restoration errors such as "overlayp, nil".
+- Do not route internal window initialization through the public
+  goto-page command, so history does not mistake it for an explicit
+  navigation and skip automatic restoration.
+- Avoid querying continuous geometry before the document is loaded or
+  when an overlay is missing.  Fit-to-height and fit-to-width now skip
+  an unavailable page instead of signaling an image-size error.
+- During continuous mode, raise `max-image-size' from Emacs' default
+  ten-times-frame limit to 30 when needed for a three-page strip, and
+  restore the original value when the mode is disabled.
+
 * Version 0.6.2 (fork)
 ** Continuous scrolling
 - New EmuReader windows, including windows made with =C-x 3=, now

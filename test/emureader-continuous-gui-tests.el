@@ -46,6 +46,9 @@
 (defvar emureader-continuous-gui-tests--after-scroll nil
   "State recorded after pressing SPC once.")
 
+(defvar emureader-continuous-gui-tests--max-image-size nil
+  "Saved `max-image-size' before enabling continuous mode.")
+
 (defun emureader-continuous-gui-tests--log (format-string &rest args)
   "Append a formatted line to the GUI test log."
   (write-region (concat (apply #'format format-string args) "\n")
@@ -129,6 +132,8 @@
      (equal single (emureader--get-current-page-image-size
                     (emureader-continuous-gui-tests--window)))
      "single-page image equals page image")
+    (setq max-image-size 1.5)
+    (setq emureader-continuous-gui-tests--max-image-size max-image-size)
     (emureader-continuous-scroll-mode 1)
     (emureader-continuous-gui-tests--schedule
      #'emureader-continuous-gui-tests--step-enabled 0.5)))
@@ -139,6 +144,9 @@
          (info (emureader--get-current-page-info window)))
     (emureader-continuous-gui-tests--check
      emureader-continuous-scroll-mode "continuous mode is enabled")
+  (emureader-continuous-gui-tests--check
+   (and (numberp max-image-size) (>= max-image-size 30.0))
+   "continuous mode raises the image-size limit for the page strip")
     (emureader-continuous-gui-tests--check
      (and (listp info) (>= (length info) 8))
      "continuous page information is available")
@@ -207,7 +215,10 @@
      "continuous information is gone after disabling")
     (emureader-continuous-gui-tests--check
      (equal image (emureader--get-current-page-image-size window))
-     "single-page image is restored"))
+     "single-page image is restored")
+    (emureader-continuous-gui-tests--check
+     (eql max-image-size emureader-continuous-gui-tests--max-image-size)
+     "continuous mode restores the image-size limit"))
   (emureader-continuous-gui-tests--finish))
 
 (defun emureader-continuous-gui-tests--run ()
