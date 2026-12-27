@@ -2,6 +2,31 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.5.0 (fork)
+** Theme rendering
+- Add =emureader-theme-mode= for following the active Emacs theme during
+  page rendering.
+- Use the Modus palette API for Modus-derived themes and a generic
+  face-attribute fallback for other themes.
+- Add hue-preserving and lightness-aware color mapping plus image
+  preservation, image mapping and automatic full-page scan handling.
+- Reapply the theme after an in-place document reload.
+** Reading history
+- Add =emureader-history-mode= with per-document page, anchor, scale and
+  rotation restoration.
+- Store history in a versioned local file, identify documents by
+  canonical path and SHA-256 digest, and update entries with locking and
+  atomic writes.
+- Add =emureader-history-open=, =emureader-history-forget= and
+  =emureader-history-clear=.  Old positions are not restored when file
+  contents change, and entries are not pruned automatically.
+- Coordinate with =emureader-fit-content= so its automatic fit mode and
+  selected scope/axis are saved with the reading history.
+** Build and tests
+- Add theme and history fixture-based ERT and graphical tests.
+- Retain the upstream version's default behavior: both new modes are
+  opt-in.
+
 * Version 0.4.1
 ** Dark mode
 - Fix =emureader-dark-mode= when reloading buffer: Now it doesn't revert

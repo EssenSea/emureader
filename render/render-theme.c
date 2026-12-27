@@ -16,6 +16,10 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
+//
+// The hue/lightness color mapping in this file is adapted from
+// Zathura's zathura/render.c (SPDX-License-Identifier: Zlib).
+// See LICENSES/Zlib.txt for the full notice.
 
 #include "render-theme.h"
 #include "elisp-helpers.h"

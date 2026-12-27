@@ -4,10 +4,11 @@
 
 ;; Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
 ;;         Tushar <tusharhero@sdf.org>
+;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.4.1
+;; Version: 0.5.0
 ;; Package-Requires: ((emacs "26.1"))
-;; URL: https://codeberg.org/MonadicSheep/emureader
+;; URL: https://github.com/EssenSea/emureader
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by

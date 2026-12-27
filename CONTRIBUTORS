@@ -28,6 +28,13 @@ Li Xin <teeoius@proton.me>:
 Arash Esbati <arash@gnu.org>:
 - Added Windows instructions in README.org
 
+EssenMoon <yueqrgg@gmail.com>:
+- added emureader-theme.el and theme rendering support in render-theme.c
+  and render-core.c.
+- added emureader-history.el, reading-history support, and fit-content
+  integration hooks.
+- added extension hooks in emureader.el.
+
 * Other Contributions (Not Legally Significant)
 
 shuxiao9058 (Codeberg user):

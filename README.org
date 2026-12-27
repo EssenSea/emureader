@@ -25,6 +25,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 [[https://codeberg.org/MonadicSheep/emureader/issues/65#issuecomment-27013757][Previously]] called The Emacs Reader.
 
+#+begin_quote
+This repository is a personal fork of EmuReader maintained by
+EssenMoon.  The upstream project lives at
+[[https://codeberg.org/MonadicSheep/emureader][Codeberg]].  The
+=integration/theme-history= branch adds optional theme-driven page
+rendering and persistent reading history while preserving the
+upstream modes and defaults.
+#+end_quote
+
 An all-in-one document reader for GNU Emacs, supporting all [[* Supported Formats][major document formats]]. This package intends to take from =doc-view=, =nov.el=, and =pdf-tools= and make them better. And as such, it is effectively a *drop-in replacement* for them.
 
 * EMuReader at Emacsconf 2025
@@ -162,6 +171,68 @@ This command adds the current directory to path, and loads =emureader-autoloads.
 - =-= and =C-<wheel-down>= for zooming out of the page.
 - =H= to make the page fit the height of the current window.
 - =W= to make the page fit the width of the current window.
+
+* Fork Features
+
+** Theme Rendering
+The optional =emureader-theme-mode= renders pages with the colors of
+the active Emacs theme.  It is a global minor mode and is off by
+default:
+
+#+begin_src emacs-lisp
+  (require 'emureader-theme)
+  (emureader-theme-mode 1)
+#+end_src
+
+Colors are resolved through =emureader-theme-palette-functions=.  Each
+provider receives a frame and returns an alist of semantic color roles
+following the Modus palette naming convention, including at least
+=bg-main= and =fg-main=.  The default provider uses the Modus API when
+the active theme is Modus-derived; a generic face-attribute provider is
+used as a fallback, so Modus is not a hard dependency.
+
+The renderer applies the target background and foreground colors while
+optionally preserving the hue of colored text and vector graphics and
+adjusting lightness.  Embedded raster images can be preserved, mapped,
+or handled automatically.  The automatic policy maps a page that is one
+large full-page image (typically a scan) and preserves ordinary
+embedded images and charts.  The relevant user options are
+=emureader-theme-keep-hue=, =emureader-theme-adjust-lightness= and
+=emureader-theme-image-policy=.
+
+While the theme mode is enabled, its color mapping supersedes the
+legacy =emureader-dark-mode= inversion.  The hue, lightness and image
+preservation rules are based on the recolor settings and image masks
+used by Zathura (Zlib license) and Sioyek (GPL-3.0-or-later).
+
+** Reading History
+The optional =emureader-history-mode= records the last view of every
+EmuReader document and restores it when the file is opened again:
+
+#+begin_src emacs-lisp
+  (require 'emureader-history)
+  (emureader-history-mode 1)
+#+end_src
+
+The saved view contains the page, a normalized viewport anchor, scale
+and rotation.  The anchor is independent of the current window size, so
+the position survives window resizing and fit-content refitting.  Files
+are identified by their canonical path and SHA-256 content digest; if
+the contents changed, the old position is not restored.
+
+History lives in =emureader-history.eld= under
+=user-emacs-directory= by default.  Entries are never pruned
+automatically.  Use =emureader-history-open= to choose a recent
+document, =emureader-history-forget= to remove the current document, and
+=emureader-history-clear= to clear all entries.  Explicit targets such
+as bookmarks take precedence over automatic restoration.  While history
+mode is enabled, EmuReader's legacy save-place integration stays out of
+the way to avoid two competing restore mechanisms.
+
+When the separate =emureader-fit-content= package is installed, it
+registers with the history extension so its automatic fit mode and last
+choice of scope/axis are saved and restored as part of the view.  Its
+after-fit hook also notifies history that the view changed.
 
 * How It Works
 This package is entirely distinct from =DocView= and =pdf-tools= in both its architecture and implementation. It leverages Emacs’ dynamic/native modules which allows it to interoperate with other programming languages outside of its Emacs Lisp environment.
