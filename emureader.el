@@ -118,6 +118,13 @@ Functions are called with one argument, the window that was
 initialized.  At this point the window has an overlay and its page
 has been rendered once.")
 
+(defvar emureader-window-shown-hook nil
+  "Hook run when an EmuReader buffer is shown in a window.
+
+Functions are called with one argument, the window that changed its
+buffer.  This runs from `window-buffer-change-functions' during
+redisplay, after the buffer has been displayed in the window.")
+
 (defvar emureader-after-initial-display-hook nil
   "Hook run after an EmuReader buffer has displayed its initial page.
 
@@ -869,7 +876,11 @@ and ensures a valid overlay exists if the new buffer is a emureader buffer."
     (when (with-current-buffer (window-buffer window)
             (derived-mode-p 'emureader-mode))
       (unless (window-parameter window 'overlay)
-        (emureader--window-create-function window)))))
+        (emureader--window-create-function window))))
+  (when (and (window-live-p window)
+             (with-current-buffer (window-buffer window)
+               (derived-mode-p 'emureader-mode)))
+    (run-hook-with-args 'emureader-window-shown-hook window)))
 
 
 (declare-function emureader-outline-show "emureader-outline")
