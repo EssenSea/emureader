@@ -131,7 +131,11 @@ theme_ensure_page_images (fz_context *ctx, DocState *doc_state, DocPage *dp)
 		{
 			page = fz_load_page (ctx, doc_state->doc, dp->page_num);
 			fz_stext_options options = { 0 };
-			options.flags = FZ_STEXT_PRESERVE_IMAGES;
+			/* We only need image rectangles.  Ignoring ActualText
+			   avoids a MuPDF assertion on malformed ActualText
+			   spans (for example in some Adobe InDesign PDFs). */
+			options.flags = (FZ_STEXT_PRESERVE_IMAGES
+					 | FZ_STEXT_IGNORE_ACTUALTEXT);
 			stext = fz_new_stext_page_from_page (ctx, page, &options);
 
 			int total = 0;
