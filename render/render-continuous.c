@@ -39,9 +39,9 @@ static double
 window_body_height_pixels (emacs_env *env);
 
 static bool
-load_page_bounds (DocState *doc_state, DocPage *dp)
+load_page_bounds (DocState *doc_state, fz_context *ctx, DocPage *dp)
 {
-  if (!doc_state || !dp)
+  if (!doc_state || !ctx || !dp)
     return false;
 
   pthread_mutex_lock (&dp->mutex);
@@ -51,15 +51,7 @@ load_page_bounds (DocState *doc_state, DocPage *dp)
       return true;
     }
 
-  pthread_mutex_lock (&g_mupdf_doc_mutex);
-  fz_context *ctx = fz_clone_context (doc_state->ctx);
-  if (!ctx)
-    {
-      pthread_mutex_unlock (&g_mupdf_doc_mutex);
-      pthread_mutex_unlock (&dp->mutex);
-      return false;
-    }
-
+  pthread_mutex_lock (&doc_state->doc_mutex);
   fz_page *page = NULL;
   bool ok = false;
   fz_var (page);
@@ -68,6 +60,7 @@ load_page_bounds (DocState *doc_state, DocPage *dp)
       page = fz_load_page (ctx, doc_state->doc, dp->page_num);
       dp->bbox = fz_bound_page (ctx, page);
       dp->bounds_loaded = true;
+      atomic_fetch_add (&doc_state->bounds_loaded_count, 1);
       ok = true;
     }
   fz_always (ctx)
@@ -80,8 +73,7 @@ load_page_bounds (DocState *doc_state, DocPage *dp)
       ok = false;
     }
 
-  fz_drop_context (ctx);
-  pthread_mutex_unlock (&g_mupdf_doc_mutex);
+  pthread_mutex_unlock (&doc_state->doc_mutex);
   pthread_mutex_unlock (&dp->mutex);
   return ok;
 }
@@ -144,11 +136,24 @@ continuous_ensure_layout (DocState *doc_state, EmacsWinState *win_state)
   free_continuous_layout (win_state);
 
   int pagecount = doc_state->pagecount;
-  for (int i = 0; i < pagecount; ++i)
+  if (atomic_load (&doc_state->bounds_loaded_count) < pagecount)
     {
-      if (!load_page_bounds (doc_state, &doc_state->doc_pages[i]))
+      fz_context *ctx = fz_clone_context (doc_state->ctx);
+      if (!ctx)
         return 0;
+      for (int i = 0; i < pagecount; ++i)
+        {
+          if (!load_page_bounds (doc_state, ctx,
+                                 &doc_state->doc_pages[i]))
+            {
+              fz_drop_context (ctx);
+              return 0;
+            }
+        }
+      fz_drop_context (ctx);
     }
+  if (atomic_load (&doc_state->bounds_loaded_count) < pagecount)
+    return 0;
 
   win_state->continuous_page_tops
       = calloc ((size_t) pagecount + 1, sizeof (int));

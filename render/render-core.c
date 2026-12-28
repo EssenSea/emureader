@@ -28,7 +28,8 @@
 int plugin_is_GPL_compatible;
 
 pthread_mutex_t g_mupdf_mutex[FZ_LOCK_MAX];
-pthread_mutex_t g_mupdf_doc_mutex;
+pthread_mutex_t g_job_mutex;
+pthread_cond_t g_job_cond;
 
 /**
  * Load and cache the display list for a page.
@@ -44,8 +45,6 @@ load_page_dl(DocState *state, DocPage *dp)
 {
 	if (!state || !dp)
 		return EXIT_FAILURE;
-	if (dp->ready)
-		return EXIT_SUCCESS;
 
 	pthread_mutex_lock(&dp->mutex);
 
@@ -56,11 +55,11 @@ load_page_dl(DocState *state, DocPage *dp)
 			return EXIT_SUCCESS;
 		}
 
-	pthread_mutex_lock(&g_mupdf_doc_mutex);
+	pthread_mutex_lock(&state->doc_mutex);
 	fz_context *ctx = fz_clone_context(state->ctx);
 	if (!ctx)
 		{
-			pthread_mutex_unlock(&g_mupdf_doc_mutex);
+			pthread_mutex_unlock(&state->doc_mutex);
 			pthread_mutex_unlock(&dp->mutex);
 			return EXIT_FAILURE;
 		}
@@ -71,8 +70,12 @@ load_page_dl(DocState *state, DocPage *dp)
 	fz_try(ctx)
 		{
 			loaded_page = fz_load_page(ctx, state->doc, dp->page_num);
-			dp->bbox = fz_bound_page(ctx, loaded_page);
-			dp->bounds_loaded = true;
+			if (!dp->bounds_loaded)
+				{
+					dp->bbox = fz_bound_page(ctx, loaded_page);
+					dp->bounds_loaded = true;
+					atomic_fetch_add(&state->bounds_loaded_count, 1);
+				}
 			dp->display_list =
 				fz_new_display_list_from_page(ctx, loaded_page);
 			dp->ready = true;
@@ -89,7 +92,7 @@ load_page_dl(DocState *state, DocPage *dp)
 		}
 
 	fz_drop_context(ctx);
-	pthread_mutex_unlock(&g_mupdf_doc_mutex);
+	pthread_mutex_unlock(&state->doc_mutex);
 	pthread_mutex_unlock(&dp->mutex);
 
 	return success ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -132,22 +135,30 @@ draw_page_thread(void *arg)
 			mark_cp_error_if_rendering(cp);
 			release_doc_page(doc_state, dp);
 
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
+			finish_render_job(doc_state, win_state);
 
 			free(args);
 			return NULL;
 		}
 
-	// If the page isn't ready then parse/load it
-	if (!dp->ready)
-		load_page_dl(doc_state, dp);
-	if (!dp->ready || !dp->display_list)
+	if (load_page_dl(doc_state, dp) != EXIT_SUCCESS)
 		{
 			mark_cp_error_if_rendering(cp);
 			release_doc_page(doc_state, dp);
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
+			finish_render_job(doc_state, win_state);
+			free(args);
+			return NULL;
+		}
+
+	pthread_mutex_lock(&dp->mutex);
+	fz_display_list *display_list = dp->display_list;
+	fz_rect bbox = dp->bbox;
+	pthread_mutex_unlock(&dp->mutex);
+	if (!display_list)
+		{
+			mark_cp_error_if_rendering(cp);
+			release_doc_page(doc_state, dp);
+			finish_render_job(doc_state, win_state);
 			free(args);
 			return NULL;
 		}
@@ -157,13 +168,12 @@ draw_page_thread(void *arg)
 		{
 			mark_cp_error_if_rendering(cp);
 			release_doc_page(doc_state, dp);
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
+			finish_render_job(doc_state, win_state);
 			free(args);
 			return NULL;
 		}
 
-	fz_matrix ctm = fz_transform_page(dp->bbox,
+	fz_matrix ctm = fz_transform_page(bbox,
 					  win_state->resolution,
 					  win_state->rotate);
 	fz_pixmap *pixmap = NULL;
@@ -180,7 +190,7 @@ draw_page_thread(void *arg)
 
 	fz_try(ctx)
 		{
-			pixmap = fz_new_pixmap_from_display_list(ctx, dp->display_list,
+			pixmap = fz_new_pixmap_from_display_list(ctx, display_list,
 								 ctm, fz_device_rgb(ctx), 0);
 
 			if (win_state->theme_enabled)
@@ -223,8 +233,7 @@ draw_page_thread(void *arg)
 			fz_drop_context(ctx);
 			mark_cp_error_if_rendering(cp);
 			release_doc_page(doc_state, dp);
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
+			finish_render_job(doc_state, win_state);
 			free(args);
 			return NULL;
 		}
@@ -238,8 +247,7 @@ draw_page_thread(void *arg)
 			fz_drop_context(ctx);
 			mark_cp_error_if_rendering(cp);
 			release_doc_page(doc_state, dp);
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
+			finish_render_job(doc_state, win_state);
 			free(args);
 			return NULL;
 		}
@@ -267,8 +275,7 @@ draw_page_thread(void *arg)
 	pthread_mutex_unlock(&cp->mutex);
 
 	release_doc_page(doc_state, dp);
-	atomic_fetch_sub(&doc_state->active_jobs, 1);
-	atomic_fetch_sub(&win_state->active_jobs, 1);
+	finish_render_job(doc_state, win_state);
 
 	free(args);
 	return NULL;
@@ -344,9 +351,7 @@ build_cache_window(DocState *doc_state, EmacsWinState *win_state, int n)
 							/* Clear the slot, but keep DocPage reference. */
 							clear_cp(cp);
 							DocPage *dp = &doc_state->doc_pages[idx];
-							if (!dp->ready)
-								load_page_dl(doc_state, dp);
-							if (!dp->ready)
+							if (load_page_dl(doc_state, dp) != EXIT_SUCCESS)
 								{
 									mark_cp_error(cp);
 									continue;
@@ -1119,8 +1124,13 @@ emacs_doc_window_close(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 	/* fallback. */
 	emacs_value overlayp =
 		env->funcall(env, env->intern(env, "overlayp"), 1, &overlay);
+	emacs_value owner = env->funcall(
+		env, env->intern(env, "overlay-get"), 2,
+		(emacs_value[]){ overlay,
+				 env->intern(env, "emureader-page-overlay") });
 
-	if (env->eq(env, overlayp, EMACS_T))
+	if (env->eq(env, overlayp, EMACS_T)
+	    && !env->eq(env, owner, EMACS_NIL))
 		{
 			emacs_value window_sym = env->intern(env, "window");
 			emacs_value overlay_window_args[2] = {
@@ -1177,7 +1187,8 @@ emacs_module_init(struct emacs_runtime *runtime)
 		{
 			pthread_mutex_init(&g_mupdf_mutex[i], NULL);
 		}
-	pthread_mutex_init(&g_mupdf_doc_mutex, NULL);
+	pthread_mutex_init(&g_job_mutex, NULL);
+	pthread_cond_init(&g_job_cond, NULL);
 
 	// Module function registrations
 	register_module_func(env, emacs_load_doc,
@@ -1269,10 +1280,5 @@ emacs_module_init(struct emacs_runtime *runtime)
 
 	// Initialize the global thread pool
 	threadpool_init(&g_thread_pool);
-
-	fprintf(stderr, "emureader: %d threads have been initialized.\n",
-		MAX_POOL_SIZE);
-	fprintf(stderr,
-		"emureader: dynamic module has been loaded successfully.\n");
 	return 0;
 }

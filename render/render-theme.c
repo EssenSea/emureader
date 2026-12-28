@@ -115,7 +115,7 @@ theme_ensure_page_images (fz_context *ctx, DocState *doc_state, DocPage *dp)
 			return;
 		}
 
-	pthread_mutex_lock (&g_mupdf_doc_mutex);
+	pthread_mutex_lock (&doc_state->doc_mutex);
 	fz_page *page = NULL;
 	fz_stext_page *stext = NULL;
 	fz_rect *rects = NULL;
@@ -180,7 +180,7 @@ theme_ensure_page_images (fz_context *ctx, DocState *doc_state, DocPage *dp)
 		{
 			ok = false;
 		}
-	pthread_mutex_unlock (&g_mupdf_doc_mutex);
+	pthread_mutex_unlock (&doc_state->doc_mutex);
 
 	if (ok)
 		{

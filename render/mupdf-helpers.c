@@ -47,8 +47,10 @@ reset_doc_state(DocState *state)
 		.outline = NULL,
 		.invert = 0,
 		.active_jobs = current_active_jobs,
+		.bounds_loaded_count = 0,
 		.is_reloading = current_is_reloading
 	};
+	pthread_mutex_init(&state->doc_mutex, NULL);
 }
 
 void
@@ -152,12 +154,12 @@ drop_doc_page_display_list(DocState *state, DocPage *dp)
 	if (!dp) return;
 
 	pthread_mutex_lock(&dp->mutex);
-	pthread_mutex_lock(&g_mupdf_doc_mutex);
+	pthread_mutex_lock(&state->doc_mutex);
 	if (dp->display_list && state->ctx) {
 		fz_drop_display_list(state->ctx, dp->display_list);
 		dp->display_list = NULL;
 	}
-	pthread_mutex_unlock(&g_mupdf_doc_mutex);
+	pthread_mutex_unlock(&state->doc_mutex);
 	free(dp->image_rects);
 	dp->image_rects = NULL;
 	dp->image_count = 0;
@@ -220,13 +222,10 @@ acquire_doc_page(DocState *doc_state, int page_num)
 
 	atomic_fetch_add(&dp->refcount, 1);
 
-	if (!dp->ready)
+	if (load_page_dl(doc_state, dp) != EXIT_SUCCESS)
 		{
-			if (load_page_dl(doc_state, dp) != EXIT_SUCCESS)
-				{
-					release_doc_page(doc_state, dp);
-					return NULL;
-				}
+			release_doc_page(doc_state, dp);
+			return NULL;
 		}
 
 	return dp;
@@ -326,6 +325,8 @@ free_doc_state(DocState *state)
 			free(state->path);
 			state->path = NULL;
 		}
+
+	pthread_mutex_destroy(&state->doc_mutex);
 
 	// Free the state struct itself
 	free(state);

@@ -190,12 +190,8 @@ threadpool_init(ThreadPool *pool)
 void
 threadpool_shutdown(ThreadPool *pool)
 {
-	fprintf(stderr,
-		"Joining %d threads and shutting down the thread pool...\n",
-		MAX_POOL_SIZE);
 	for (int i = 0; i < MAX_POOL_SIZE; i++)
 		pthread_join(pool->threads[i], NULL);
-	fprintf(stderr, "Destroying the thread job queue..\n");
 	job_queue_destroy(&pool->job_queue);
 	pthread_mutex_destroy(&pool->leader_mutex);
 	pthread_cond_destroy(&pool->leader_cond);
@@ -246,8 +242,7 @@ submit_render_job(DocState *doc_state,
 	if (!args)
 		{
 			release_doc_page(doc_state, dp);
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
+			finish_render_job(doc_state, win_state);
 			return false;
 		}
 
@@ -265,16 +260,27 @@ submit_render_job(DocState *doc_state,
 }
 
 void
+finish_render_job(DocState *doc_state, EmacsWinState *win_state)
+{
+	pthread_mutex_lock(&g_job_mutex);
+	if (doc_state)
+		atomic_fetch_sub(&doc_state->active_jobs, 1);
+	if (win_state)
+		atomic_fetch_sub(&win_state->active_jobs, 1);
+	pthread_cond_broadcast(&g_job_cond);
+	pthread_mutex_unlock(&g_job_mutex);
+}
+
+void
 wait_for_win_jobs(EmacsWinState *win_state)
 {
 	if (!win_state)
 		return;
 
+	pthread_mutex_lock(&g_job_mutex);
 	while (atomic_load(&win_state->active_jobs) > 0)
-		{
-			struct timespec ts = {0, 1000000};
-			nanosleep(&ts, NULL);
-		}
+		pthread_cond_wait(&g_job_cond, &g_job_mutex);
+	pthread_mutex_unlock(&g_job_mutex);
 }
 
 void
@@ -283,11 +289,10 @@ wait_for_doc_jobs(DocState *doc_state)
 	if (!doc_state)
 		return;
 
+	pthread_mutex_lock(&g_job_mutex);
 	while (atomic_load(&doc_state->active_jobs) > 0)
-		{
-			struct timespec ts = {0, 1000000};
-			nanosleep(&ts, NULL);
-		}
+		pthread_cond_wait(&g_job_cond, &g_job_mutex);
+	pthread_mutex_unlock(&g_job_mutex);
 }
 
 bool
@@ -298,8 +303,7 @@ wait_for_cached_page(CachedPage *cp)
 
 	pthread_mutex_lock(&cp->mutex);
 
-	while (cp->status == PAGE_STATUS_EMPTY ||
-	       cp->status == PAGE_STATUS_RENDERING)
+	while (cp->status == PAGE_STATUS_RENDERING)
 		{
 			pthread_cond_wait(&cp->cond, &cp->mutex);
 		}

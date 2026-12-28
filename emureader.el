@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.6.6
+;; Version: 0.6.7
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -85,23 +85,35 @@
   "Build emureader's dynamic module, then load it."
   (interactive)
   (let ((default-directory emureader-directory)
+        (make (or (executable-find "gmake")
+                  (executable-find "make")))
 	(compilation-buffer-name-function
 	 (lambda (_) "*emureader-module-compilation*")))
-    ;; Make sure we actually rebuild it.  Otherwise, make thinks there
-    ;; is nothing to be done.
-    (delete-file emureader-module)
-    (compile (concat (or (executable-find "gmake") "make")
-		     " module"))
+    (unless make
+      (user-error "Neither gmake nor make was found in `exec-path'"))
+    (compile (concat (shell-quote-argument make) " -B module"))
     (with-current-buffer "*emureader-module-compilation*"
       ;; Buffer-local hook
       (add-hook 'compilation-finish-functions #'emureader--post-build nil t))))
+
+(defvar emureader--module-load-error nil
+  "Last error message from loading the dynamic module.")
 
 (defun emureader-module-available-p ()
   "Return non-nil if the dynamic module is loaded.
 
 It also loads it if it is already built."
   (when (emureader--module-built-p)
-    (emureader--load-module))
+    (condition-case error
+        (progn
+          (emureader--load-module)
+          (setq emureader--module-load-error nil))
+      (error
+       (let ((message-text (error-message-string error)))
+         (unless (equal message-text emureader--module-load-error)
+           (setq emureader--module-load-error message-text)
+           (message "emureader: cannot load dynamic module: %s"
+                    message-text))))))
   (featurep 'emureader-dyn))
 
 (defun emureader-ensure-module ()
@@ -138,24 +150,41 @@ This runs after `emureader-default-fit' has been applied.  It is
 useful for extensions that need to restore or adjust the view after
 the reader has finished its own initialization.")
 
+(defvar emureader-page-change-hook nil
+  "Hook run when the displayed page of an EmuReader window changes.
+Functions are called with two arguments, WINDOW and PAGE, where PAGE
+is the one-based page number.  The hook runs with the buffer displayed
+by WINDOW current.  Keep hook functions fast and defer heavy work to an
+idle timer.")
+
+(defun emureader--page-changed (window page)
+  "Run `emureader-page-change-hook' for WINDOW and PAGE."
+  (when (window-live-p window)
+    (with-current-buffer (window-buffer window)
+      (condition-case error
+          (run-hook-with-args 'emureader-page-change-hook window page)
+        (error
+         (message "EmuReader page-change hook failed: %s"
+                  (error-message-string error)))))))
+
 ;;; Forward declarations for module functions
-(declare-function emureader-dyn--load-doc "ext:emureader-dyn.so" (file page invert))
-(declare-function emureader-dyn--redisplay-doc "ext:emureader-dyn.so")
-(declare-function emureader-dyn--close-doc "ext:emureader-dyn.so")
-(declare-function emureader-dyn--next-page "ext:emureader-dyn.so")
-(declare-function emureader-dyn--prev-page "ext:emureader-dyn.so")
-(declare-function emureader-dyn--first-page "ext:emureader-dyn.so")
-(declare-function emureader-dyn--last-page "ext:emureader-dyn.so")
-(declare-function emureader-dyn--goto-page "ext:emureader-dyn.so" (page))
-(declare-function emureader-dyn--scale-page "ext:emureader-dyn.so" (factor))
-(declare-function emureader-dyn--doc-invert "ext:emureader-dyn.so" (invert))
-(declare-function emureader-dyn--rotate-page "ext:emureader-dyn.so" (degree))
-(declare-function emureader-dyn--window-create "ext:emureader-dyn.so" (window))
-(declare-function emureader-dyn--window-close "ext:emureader-dyn.so" (window))
+(declare-function emureader-dyn--load-doc "ext:emureader-dyn.so" (file page invert) t)
+(declare-function emureader-dyn--redisplay-doc "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--close-doc "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--next-page "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--prev-page "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--first-page "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--last-page "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--goto-page "ext:emureader-dyn.so" (page) t)
+(declare-function emureader-dyn--scale-page "ext:emureader-dyn.so" (factor) t)
+(declare-function emureader-dyn--doc-invert "ext:emureader-dyn.so" (invert) t)
+(declare-function emureader-dyn--rotate-page "ext:emureader-dyn.so" (degree) t)
+(declare-function emureader-dyn--window-create "ext:emureader-dyn.so" (window) t)
+(declare-function emureader-dyn--window-close "ext:emureader-dyn.so" (window) t)
 (declare-function emureader-dyn--set-window-continuous "ext:emureader-dyn.so"
-		  (enabled))
-(declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" ())
-(declare-function emureader-dyn--continuous-page-info "ext:emureader-dyn.so" ())
+		  (enabled) t)
+(declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" () t)
+(declare-function emureader-dyn--continuous-page-info "ext:emureader-dyn.so" () t)
 (declare-function emureader-bookmark-make-record "emureader-bookmark" ())
 (declare-function emureader-outline-show "emureader-outline" ())
 (declare-function emureader-outline-imenu-goto "emureader-outline" (name page))
@@ -208,8 +237,9 @@ WINDOW must be a valid window and defaults to the selected one."
   "Non-nil if WINDOW's emureader overlay belongs to WINDOW's current buffer."
   (let ((ov (window-parameter window 'overlay)))
     (and (overlayp ov)
-	 (eq (overlay-buffer ov)
-	     (window-buffer window)))))
+         (overlay-get ov 'emureader-page-overlay)
+         (eq (overlay-buffer ov)
+             (window-buffer window)))))
 
 (defun emureader--current-doc-window ()
   "Return a window showing the current buffer's document, or nil.
@@ -248,13 +278,22 @@ one fall back to the buffer-local scale value."
   (when-let* ((cmd (pop emureader--command-queue))
 	      ;; Selected through trial and error.
 	      (delay 0.0001))
-    (funcall cmd)
+    (condition-case error
+        (funcall cmd)
+      (error
+       (message "EmuReader command failed: %s"
+                (error-message-string error))))
     (redisplay)
-    (run-with-idle-timer delay nil #'emureader--process-command-queue)))
+    (if emureader--command-queue
+        (run-with-idle-timer delay nil #'emureader--process-command-queue)
+      (remove-hook 'post-command-hook
+                   #'emureader--process-command-queue t))))
 
 (defun emureader--enqueue-command (cmd args)
   "Add CMD with ARGS to the queue and start processing if needed."
-  (push (apply #'apply-partially cmd args) emureader--command-queue)
+  (setq emureader--command-queue
+        (nconc emureader--command-queue
+               (list (apply #'apply-partially cmd args))))
   (add-hook 'post-command-hook #'emureader--process-command-queue nil t))
 
 (defmacro emureader--define-queue-command (name arglist docstring interactive &rest body)
@@ -923,7 +962,9 @@ Load the PAGE if provided."
 It is hooked to `window-configuration-change-hook' to keep detecting."
   (let ((overlays (car (overlay-lists)))
 	(windows (get-buffer-window-list (current-buffer) nil t)))
-    (mapc #'emureader--window-close-function overlays)
+    (dolist (overlay overlays)
+      (when (overlay-get overlay 'emureader-page-overlay)
+        (emureader--window-close-function overlay)))
     (mapc #'emureader--window-create-function windows)))
 
 (defun emureader--window-create-function (window)
@@ -933,7 +974,8 @@ It is hooked to `window-configuration-change-hook' to keep detecting."
   (with-selected-window window
     (unless (emureader--window-owned-p window)
       (when-let* ((old (window-parameter window 'overlay))
-		  (_ (overlayp old)))
+		  (_ (overlayp old))
+		  (_ (overlay-get old 'emureader-page-overlay)))
 	(emureader-dyn--window-close old))
       (set-window-parameter window 'overlay nil)
       (emureader-dyn--window-create window)
@@ -949,9 +991,10 @@ It is hooked to `window-configuration-change-hook' to keep detecting."
 
 (defun emureader--window-close-function (overlay)
   "Properly close the window belonging to OVERLAY."
-  (let ((window (overlay-get overlay 'window)))
-    (unless (window-valid-p window)
-      (emureader-dyn--window-close overlay))))
+  (when (overlay-get overlay 'emureader-page-overlay)
+    (let ((window (overlay-get overlay 'window)))
+      (unless (window-valid-p window)
+        (emureader-dyn--window-close overlay)))))
 
 (defun emureader--handle-window-buffer-change (window)
   "Handle overlay state when WINDOW's buffer changes.
@@ -964,7 +1007,8 @@ and ensures a valid overlay exists if the new buffer is a emureader buffer."
       (when (and (overlayp overlay)
 		 (not (eq (overlay-buffer overlay) (window-buffer window))))
 	;; Overlay belongs to a different buffer. Clean it up.
-	(emureader-dyn--window-close overlay)
+	(when (overlay-get overlay 'emureader-page-overlay)
+	  (emureader-dyn--window-close overlay))
 	(set-window-parameter window 'overlay nil))
       ;; If the new buffer is a emureader buffer and lacks an overlay,
       ;; create one even when the window had no overlay before.
@@ -1103,13 +1147,14 @@ Keybindings:
              (or buffer-file-name "<no file>")))
 
   (setq-local buffer-read-only t
-	      global-linum-mode nil
 	      cursor-type 'hollow
-	      display-line-numbers-mode nil
 	      ;; messes up centering(line-prefix) otherwise, the
 	      ;; default value is 8, so we keep it at that.
-	      left-fringe-width 8
-	      blink-cursor-mode nil)
+	      left-fringe-width 8)
+  ;; `display-line-numbers-mode' must be called rather than setting its
+  ;; variable: the mode sets `display-line-numbers', which is what the
+  ;; display engine actually consults.
+  (display-line-numbers-mode -1)
   (set-buffer-modified-p nil)
   (auto-revert-mode 1)
 
@@ -1117,11 +1162,6 @@ Keybindings:
   (when (and (emureader-module-available-p)
 	     (emureader--valid-buffer-file-p))
     (setq-local revert-buffer-function #'emureader--non-queue-refresh-doc-buffer)
-
-    ;; Disable `pixel-scroll-precision-mode' locally because it doesn't
-    ;; work nicely with `emureader-mode'.
-    (when (bound-and-true-p pixel-scroll-precision-mode)
-      (setq-local pixel-scroll-precision-mode nil))
 
     (setq-local bookmark-make-record-function
 		#'emureader-bookmark-make-record)

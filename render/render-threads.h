@@ -73,6 +73,8 @@ bool
 submit_render_job(DocState *doc_state, EmacsWinState *win_state,
 		  CachedPage *cp, DocPage *dp);
 void
+finish_render_job(DocState *doc_state, EmacsWinState *win_state);
+void
 wait_for_win_jobs(EmacsWinState *win_state);
 void
 wait_for_doc_jobs(DocState *doc_state);

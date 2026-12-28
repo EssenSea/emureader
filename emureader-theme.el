@@ -43,10 +43,10 @@
 (require 'emureader)
 
 (declare-function emureader-dyn--set-window-theme "ext:emureader-dyn.so"
-                  (bg-r bg-g bg-b fg-r fg-g fg-b flags image-policy))
-(declare-function modus-themes-get-current-theme "modus-themes")
-(declare-function modus-themes-get-color-value "modus-themes"
-                  (color &optional with-overrides theme))
+                  (bg-r bg-g bg-b fg-r fg-g fg-b flags image-policy) t)
+(declare-function modus-themes-get-current-theme "ext:modus-themes" t t)
+(declare-function modus-themes-get-color-value "ext:modus-themes"
+                  (color &optional with-overrides theme) t)
 
 (defgroup emureader-theme nil
   "Theme rendering for EmuReader."

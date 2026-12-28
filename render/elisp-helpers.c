@@ -348,13 +348,21 @@ set_current_page_number(emacs_env *env, int page)
 {
 	page += 1; // Exposed number shouldn't be 0-indexed
 	emacs_value curr_win = EMACS_CURR_WIN;
+	emacs_value page_value = env->make_integer(env, page);
+	emacs_value old_page = env->funcall(
+		env, env->intern(env, "window-parameter"), 2,
+		(emacs_value[]){ curr_win, env->intern(env, "page") });
+	bool changed = !env->eq(env, old_page, page_value);
 	env->funcall(env, env->intern(env, "set-window-parameter"), 3,
 		     (emacs_value[]){ curr_win, env->intern(env, "page"),
-				      env->make_integer(env, page) });
+				      page_value });
 	env->funcall(env, env->intern(env, "set"), 2,
 		     (emacs_value[]){
 			     env->intern(env, "emureader--recent-pagenumber-fallback"),
-			     env->make_integer(env, page) });
+			     page_value });
+	if (changed)
+		env->funcall(env, env->intern(env, "emureader--page-changed"), 2,
+			     (emacs_value[]){ curr_win, page_value });
 }
 
 /**
@@ -424,6 +432,11 @@ init_overlay(emacs_env *env, emacs_value window)
 	env->funcall(
 		     env, env->intern(env, "overlay-put"), 3,
 		     (emacs_value[]){ overlay, env->intern(env, "window"), window });
+	env->funcall(
+		     env, env->intern(env, "overlay-put"), 3,
+		     (emacs_value[]){ overlay,
+				      env->intern(env, "emureader-page-overlay"),
+				      EMACS_T });
 	env->funcall(
 		     env, env->intern(env, "set-window-parameter"), 3,
 		     (emacs_value[]){ window, env->intern(env, "overlay"), overlay });

@@ -1,6 +1,7 @@
 *.so
 *.dylib
 *.dll
+*.tmp
 *.o
 *.~undo-tree~
 TAGS

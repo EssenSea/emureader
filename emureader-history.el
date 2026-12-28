@@ -46,8 +46,8 @@
 
 (require 'emureader)
 
-(declare-function emureader-dyn--window-rotation "ext:emureader-dyn.so")
-(declare-function emureader-dyn--rotate-page "ext:emureader-dyn.so" (degree))
+(declare-function emureader-dyn--window-rotation "ext:emureader-dyn.so" t t)
+(declare-function emureader-dyn--rotate-page "ext:emureader-dyn.so" (degree) t)
 
 (defgroup emureader-history nil
   "Reading history for EmuReader."
@@ -92,11 +92,21 @@ period unless the user has issued another command."
   :type 'number
   :group 'emureader-history)
 
+(defcustom emureader-history-digest-cache-size 256
+  "Maximum number of cached file digests.
+When the cache exceeds this number, the least recently used entries
+are discarded.  A value of 0 disables caching and nil means no limit."
+  :type '(choice (const :tag "Unlimited" nil) integer)
+  :group 'emureader-history)
+
 (defconst emureader-history--schema-version 1
   "Schema version written to the history file.")
 
 (defvar emureader-history--digest-cache (make-hash-table :test #'equal)
   "Cache of file digests keyed by file, size, and modification time.")
+
+(defvar emureader-history--digest-cache-order nil
+  "Digest cache keys ordered from least to most recently used.")
 
 (defvar emureader-history--restoring nil
   "Non-nil while a stored view is being restored.
@@ -114,6 +124,9 @@ while this is bound.")
 
 (defvar-local emureader-history--view-generation 0
   "Generation counter used to cancel stale anchor settlement.")
+
+(defvar-local emureader-history--pending-restore nil
+  "Deferred history entry waiting for an idle digest verification, or nil.")
 
 (defvar emureader-history-mode nil
   "Non-nil when EmuReader reading history is enabled.")
@@ -150,11 +163,9 @@ final anchor position is restored.")
 (defun emureader-history--file-digest (file)
   "Return a SHA-256 content digest for FILE, or nil.
 The digest is cached for unchanged size and modification time."
-  (let* ((attributes (file-attributes file))
-         (key (and attributes
-                   (list file (nth 7 attributes) (nth 5 attributes)))))
+  (let ((key (emureader-history--file-digest-key file)))
     (when key
-      (or (gethash key emureader-history--digest-cache)
+      (or (emureader-history--digest-cache-get key)
           (let ((digest
                  (condition-case error
                      (with-temp-buffer
@@ -167,12 +178,68 @@ The digest is cached for unchanged size and modification time."
                              file (error-message-string error))
                     nil))))
             (when digest
-              (puthash key digest emureader-history--digest-cache))
+              (emureader-history--digest-cache-put key digest))
             digest)))))
+
+(defun emureader-history--file-digest-key (file)
+  "Return the digest cache key for FILE, or nil when it cannot be read."
+  (let ((attributes (file-attributes file)))
+    (and attributes
+         (list file (nth 7 attributes) (nth 5 attributes)))))
+
+(defun emureader-history--digest-cache-trim ()
+  "Discard least recently used digests above the cache size limit."
+  (when emureader-history-digest-cache-size
+    (let ((limit (max 0 emureader-history-digest-cache-size)))
+      (while (> (hash-table-count emureader-history--digest-cache) limit)
+        (let ((oldest (pop emureader-history--digest-cache-order)))
+          (if oldest
+              (remhash oldest emureader-history--digest-cache)
+            (let (keys)
+              (maphash (lambda (key _value) (push key keys))
+                       emureader-history--digest-cache)
+              (dolist (key keys)
+                (remhash key emureader-history--digest-cache)))
+            (setq emureader-history--digest-cache-order nil)))))))
+
+(defun emureader-history--digest-cache-touch (key)
+  "Mark KEY as the most recently used digest cache entry."
+  (setq emureader-history--digest-cache-order
+        (append (delete key emureader-history--digest-cache-order)
+                (list key)))
+  (emureader-history--digest-cache-trim))
+
+(defun emureader-history--digest-cache-get (key)
+  "Return the digest cached under KEY, or nil."
+  (let ((value (gethash key emureader-history--digest-cache)))
+    (when value
+      (emureader-history--digest-cache-touch key))
+    value))
+
+(defun emureader-history--digest-cache-put (key digest)
+  "Store DIGEST under KEY and enforce the digest cache limit."
+  (puthash key digest emureader-history--digest-cache)
+  (emureader-history--digest-cache-touch key))
+
+(defun emureader-history--cached-file-digest (file)
+  "Return a previously computed digest for FILE, or nil.
+This does not read or hash the file."
+  (let ((key (emureader-history--file-digest-key file)))
+    (and key (emureader-history--digest-cache-get key))))
+
+(defun emureader-history--entry-metadata-current-p (entry file)
+  "Return non-nil when ENTRY's stored metadata still matches FILE."
+  (let ((attributes (file-attributes file)))
+    (and attributes
+         (or (null (plist-get entry :size))
+             (equal (plist-get entry :size) (nth 7 attributes)))
+         (or (null (plist-get entry :mtime))
+             (equal (plist-get entry :mtime) (nth 5 attributes))))))
 
 (defun emureader-history--entry-current-p (entry file)
   "Return non-nil when ENTRY still matches FILE's current contents."
   (and (stringp (plist-get entry :fingerprint))
+       (emureader-history--entry-metadata-current-p entry file)
        (equal (plist-get entry :fingerprint)
               (emureader-history--file-digest file))))
 
@@ -212,7 +279,9 @@ Signal an error when the lock cannot be acquired before
         (when (> (float-time) deadline)
           (error "Timed out waiting for EmuReader history lock %s"
                  lock))
-        (sleep-for 0.05)))
+        (unless (sit-for 0.05)
+          (error "Interrupted waiting for EmuReader history lock %s"
+                 lock))))
     lock))
 
 (defun emureader-history--with-lock (function)
@@ -566,12 +635,41 @@ issued after the restoration."
              (entry (and store
                          (emureader-history--find-entry file store))))
         (when (and entry
-                   (emureader-history--entry-current-p entry file))
-          (condition-case error
-              (emureader-history--restore-entry entry window)
-            (error
-             (message "EmuReader history: cannot restore %s: %s"
-                      file (error-message-string error)))))))))
+                   (emureader-history--entry-metadata-current-p entry file))
+          (if (emureader-history--cached-file-digest file)
+              (when (emureader-history--entry-current-p entry file)
+                (condition-case error
+                    (emureader-history--restore-entry entry window)
+                  (error
+                   (message "EmuReader history: cannot restore %s: %s"
+                            file (error-message-string error)))))
+            ;; Hashing a large document on the display path makes opening
+            ;; the document unnecessarily slow.  Verify the digest after
+            ;; redisplay has settled, unless a command interrupts it.
+            (setq emureader-history--pending-restore entry)
+            (run-with-idle-timer
+             0 nil #'emureader-history--finish-pending-restore
+             (current-buffer) window)))))))
+
+(defun emureader-history--finish-pending-restore (buffer window)
+  "Finish deferred history restoration for BUFFER in WINDOW."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (let ((entry emureader-history--pending-restore))
+        (setq emureader-history--pending-restore nil)
+        (when (and entry
+                   emureader-history-mode
+                   (derived-mode-p 'emureader-mode)
+                   (window-live-p window)
+                   (eq (window-buffer window) buffer))
+          (let ((file (emureader-history--file)))
+            (when (and file
+                       (emureader-history--entry-current-p entry file))
+              (condition-case error
+                  (emureader-history--restore-entry entry window)
+                (error
+                 (message "EmuReader history: cannot restore %s: %s"
+                          file (error-message-string error)))))))))))
 
 ;;; Saving
 
@@ -624,6 +722,7 @@ issued after the restoration."
   (when (and emureader-history-mode
              (derived-mode-p 'emureader-mode)
              (emureader-history--valid-buffer-file-p))
+    (setq emureader-history--pending-restore nil)
     (setq emureader-history--view-generation
           (1+ emureader-history--view-generation))
     (emureader-history--schedule-save (selected-window))))
@@ -681,6 +780,7 @@ issued after the restoration."
 (defun emureader-history--note-explicit (&rest _arguments)
   "Mark the current buffer as having an explicit target position."
   (unless emureader-history--restoring
+    (setq emureader-history--pending-restore nil)
     (setq emureader-history--restored t)))
 
 (defun emureader-history--install-buffer ()
@@ -760,6 +860,7 @@ issued after the restoration."
   (dolist (buffer (buffer-list))
     (with-current-buffer buffer
       (when (derived-mode-p 'emureader-mode)
+        (setq emureader-history--pending-restore nil)
         (emureader-history--cancel-timer)
         (emureader-history--remove-buffer-hooks)))))
 

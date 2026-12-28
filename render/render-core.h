@@ -31,9 +31,8 @@
 #define MAX_CACHE_WINDOW_SIZE (MAX_CACHE_SIZE / 2)
 
 extern pthread_mutex_t g_mupdf_mutex[FZ_LOCK_MAX];
-/* Serialises page-level MuPDF document access between layout, rendering,
-   and theme measurement threads.  Always acquire after a DocPage mutex. */
-extern pthread_mutex_t g_mupdf_doc_mutex;
+extern pthread_mutex_t g_job_mutex;
+extern pthread_cond_t g_job_cond;
 
 /* Represents what's the current status of the page */
 /* in the entire rasterization and display process */
@@ -84,6 +83,10 @@ typedef struct
 	fz_context *ctx;
 	fz_locks_context locks;
 	fz_document *doc;
+	/* Serialises page-level MuPDF document access between layout,
+	   rendering, and theme measurement threads.  Always acquire after a
+	   DocPage mutex. */
+	pthread_mutex_t doc_mutex;
 
 	DocPage *doc_pages;
 
@@ -94,6 +97,7 @@ typedef struct
 	int invert;
 
 	atomic_int active_jobs;
+	atomic_int bounds_loaded_count;
 	bool is_reloading;
 } DocState;
 

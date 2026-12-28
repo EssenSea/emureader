@@ -34,10 +34,10 @@
 (require 'emureader)
 
 (declare-function emureader-dyn--set-window-continuous "ext:emureader-dyn.so"
-		  (enabled))
-(declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" ())
-(declare-function emureader-dyn--continuous-refresh "ext:emureader-dyn.so" ())
-(declare-function emureader-dyn--goto-page "ext:emureader-dyn.so" (page))
+		  (enabled) t)
+(declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" () t)
+(declare-function emureader-dyn--continuous-refresh "ext:emureader-dyn.so" () t)
+(declare-function emureader-dyn--goto-page "ext:emureader-dyn.so" (page) t)
 
 (defvar emureader-continuous-scroll-mode)
 (defvar emureader-continuous--refresh-timer nil

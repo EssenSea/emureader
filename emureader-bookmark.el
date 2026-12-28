@@ -26,6 +26,39 @@
 (require 'emureader)
 (require 'bookmark)
 
+(defun emureader-bookmark--page-vscroll-pixels (window)
+  "Return WINDOW's vertical scroll in pixels relative to its current page."
+  (when window
+    (let* ((vscroll (window-vscroll window t))
+           (info (and (fboundp 'emureader--get-current-page-info)
+                      (ignore-errors
+                        (emureader--get-current-page-info window)))))
+      (if info
+          (- vscroll (nth 3 info))
+        vscroll))))
+
+(defun emureader-bookmark--restore-vscroll (window pixels lines)
+  "Restore vertical scroll in WINDOW from PIXELS or legacy LINES."
+  (when (window-live-p window)
+    (cond
+     ((numberp pixels)
+      (let ((info (and (fboundp 'emureader--get-current-page-info)
+                       (ignore-errors
+                         (emureader--get-current-page-info window)))))
+        (if info
+            (emureader--set-window-page-vscroll window pixels t)
+          (let* ((image-height
+                  (cdr (emureader--get-current-doc-image-size window)))
+                 (window-height (window-body-height window t))
+                 (maximum (max 0 (- (if (numberp image-height)
+                                        image-height
+                                      0)
+                                    window-height))))
+            (set-window-vscroll window
+                                (max 0 (min pixels maximum)) t)))))
+     ((numberp lines)
+      (emureader--set-window-vscroll window lines)))))
+
 ;;;###autoload
 (defun emureader-bookmark-make-record ()
   "Create a bookmark record for the current EmuReader document."
@@ -35,6 +68,9 @@
 		  (cons 'scale (emureader-current-doc-scale-value win))
 		  (cons 'hscroll (and win (emureader--window-hscroll win)))
 		  (cons 'vscroll (and win (window-vscroll win)))
+		  (cons 'vscroll-pixels
+                        (and win
+                             (emureader-bookmark--page-vscroll-pixels win)))
 		  '(handler . emureader-bookmark-jump)))))
 
 ;;;###autoload
@@ -44,14 +80,16 @@
         (file (bookmark-prop-get bookmark 'filename))
         (scale (bookmark-prop-get bookmark 'scale))
 	(hscroll (bookmark-prop-get bookmark 'hscroll))
-	(vscroll (bookmark-prop-get bookmark 'vscroll)))
+	(vscroll (bookmark-prop-get bookmark 'vscroll))
+        (vscroll-pixels (bookmark-prop-get bookmark 'vscroll-pixels)))
     (find-file file)
     (when (emureader-module-available-p)
       (emureader--manage-window-overlays)
       (when scale (emureader-doc-scale-page scale))
       (when page (emureader-goto-page page))
       (when hscroll (emureader--set-window-hscroll nil hscroll))
-      (when vscroll (emureader--set-window-vscroll nil vscroll)))))
+      (emureader-bookmark--restore-vscroll
+       (selected-window) vscroll-pixels vscroll))))
 
 (put 'emureader-bookmark-jump 'bookmark-handler-type "EMuReader")
 

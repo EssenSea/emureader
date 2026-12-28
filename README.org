@@ -64,6 +64,7 @@ LibreOffice formats above when possible.
 
 * Requirements
 - GNU Emacs 29.1 or newer with dynamic module support
+- Tested with GNU Emacs 31.2
 - MuPDF 1.26.0 or newer
 - A C compiler and GNU Make
 
@@ -249,6 +250,13 @@ Continuous mode cooperates with the other optional features:
   current page;
 - =emureader-fit-content= uses the current page image size and
   page-relative scrolling when the mode is active.
+
+* Extension API
+Extensions can use =emureader-page-change-hook=, whose functions receive
+the window and new page number after a page changes.  EmuReader also runs
+=emureader-window-created-hook=, =emureader-window-shown-hook=, and
+=emureader-after-initial-display-hook= at the corresponding lifecycle
+points.  Keep these hooks fast and schedule heavy work on an idle timer.
 
 * How It Works
 This package is distinct from =DocView= and =pdf-tools= in both its

@@ -2,6 +2,33 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.7
+** Correctness and Emacs 31
+- Only close overlays owned by EmuReader; window cleanup no longer
+  deletes overlays created by other packages.
+- Disable `display-line-numbers-mode' by calling the mode, remove the
+  obsolete `global-linum-mode' setting, and stop trying to disable
+  frame-global cursor and pixel-scrolling modes buffer-locally.
+- Add `emureader-page-change-hook' and notify it from the native page
+  update path.
+- Store bookmarks and save-place entries with a page-relative pixel
+  scroll value, while retaining compatibility with old `vscroll' data.
+** Performance and robustness
+- Serialise MuPDF document access with a per-document mutex instead of
+  one global mutex.
+- Use condition variables for render-job completion and do not wait
+  forever on an empty cached page.
+- Reuse one MuPDF context and cached page bounds during continuous
+  layout.
+- Validate and bound the history digest cache, defer cold digest checks
+  to an idle timer, check file metadata before hashing, and make lock
+  waiting interruptible.
+- Preserve the previous native module when rebuilds fail, quote the
+  build command, and report module-load errors once.
+- Make the command queue FIFO, remove its hook when drained, and report
+  queued command errors instead of silently stalling.
+- Remove unconditional module-load messages from stderr.
+
 * Version 0.6.6
 ** Rendering stability
 - Serialise page-level MuPDF document access between layout, rendering,

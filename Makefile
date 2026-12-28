@@ -122,12 +122,16 @@ CHECKDOCC_SRCS := $(filter-out emureader-pkg.el,$(EL_SRCS))
 
 all: emureader-autoloads.el checkdoc $(ELC) $(LIB_NAME)
 
+.PHONY: check
+check: all test
+
 autoloads: emureader-autoloads.el
 
 module: $(LIB_NAME)
 
 $(LIB_NAME): $(OBJS)
-	$(CC) -o $@ $^ $(LDFLAGS)
+	$(CC) -o $@.tmp $^ $(LDFLAGS)
+	mv -f $@.tmp $@
 
 $(OBJS): $(HEADERS)
 
@@ -148,6 +152,7 @@ test: $(LIB_NAME)
 	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
 	$(EMACS) -l test/emureader-history-tests.el -f ert-run-tests-batch-and-exit
 	$(EMACS) -l test/emureader-keymap-tests.el -f ert-run-tests-batch-and-exit
+	$(EMACS) -l test/emureader-core-tests.el -f ert-run-tests-batch-and-exit
 
 gui-test: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-theme-gui-tests.el
@@ -155,6 +160,7 @@ gui-test: $(LIB_NAME)
 	emacs -Q -L . -l test/emureader-continuous-gui-tests.el
 	emacs -Q -L . -l test/emureader-continuous-history-gui-tests.el
 	emacs -Q -L . -l test/emureader-continuous-window-gui-tests.el
+	emacs -Q -L . -l test/emureader-multidoc-gui-tests.el
 
 test-theme: $(LIB_NAME)
 	$(EMACS) -l test/emureader-theme-tests.el -f ert-run-tests-batch-and-exit
@@ -176,4 +182,4 @@ gui-test-continuous: $(LIB_NAME)
 clean:
 	rm -f emureader-autoloads.el
 	rm -f $(ELC)
-	rm -f $(OBJS) $(LIB_NAME)
+	rm -f $(OBJS) $(LIB_NAME) $(LIB_NAME).tmp
