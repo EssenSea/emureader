@@ -2,6 +2,11 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.8
+- Add =emureader-page-border= (default nil) to hide the hollow cursor
+  page border and its blinking artifacts.  Set it to non-nil to restore
+  the former border.
+
 * Version 0.6.7
 ** Correctness and Emacs 31
 - Only close overlays owned by EmuReader; window cleanup no longer

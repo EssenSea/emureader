@@ -146,6 +146,10 @@ path:
 - =H= to fit the page to the window height
 - =W= to fit the page to the window width
 
+The former hollow-cursor page border is hidden by default.  Customize
+=emureader-page-border= to non-nil if you want the border back; the
+border follows the window cursor and can blink with =blink-cursor-mode=.
+
 * Optional Features
 
 ** Theme Rendering

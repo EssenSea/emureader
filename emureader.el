@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.6.7
+;; Version: 0.6.8
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -192,10 +192,27 @@ idle timer.")
 
 (defvar emureader-continuous-scroll-mode)
 
+(defun emureader--set-page-border (symbol value)
+  "Set `emureader-page-border' SYMBOL to VALUE and update live buffers."
+  (set-default symbol value)
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (eq major-mode 'emureader-mode)
+        (setq-local cursor-type (and value 'hollow))))))
+
 (defgroup emureader nil
   "Group for EMuReader’s customizations."
   :prefix "emureader-"
   :group 'custom)
+
+(defcustom emureader-page-border nil
+  "Non-nil means draw a hollow cursor border around the page.
+The border follows the window cursor and can blink when
+`blink-cursor-mode' is enabled.  The default is nil, which hides the
+border and avoids border blinking artifacts."
+  :type 'boolean
+  :set #'emureader--set-page-border
+  :group 'emureader)
 
 (defcustom emureader-enlarge-factor 1.25
   "The factor by which to enlarge the page."
@@ -1147,7 +1164,7 @@ Keybindings:
              (or buffer-file-name "<no file>")))
 
   (setq-local buffer-read-only t
-	      cursor-type 'hollow
+	      cursor-type (and emureader-page-border 'hollow)
 	      ;; messes up centering(line-prefix) otherwise, the
 	      ;; default value is 8, so we keep it at that.
 	      left-fringe-width 8)

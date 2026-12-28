@@ -36,6 +36,15 @@
     (should-not display-line-numbers-mode)
     (should-not display-line-numbers)))
 
+(ert-deftest emureader-core-mode-page-border-option ()
+  "The hollow cursor border follows `emureader-page-border'."
+  (dolist (value '(nil t))
+    (let ((emureader-page-border value))
+      (with-temp-buffer
+        (let ((emureader-mode-hook nil))
+          (emureader-mode))
+        (should (equal cursor-type (and value 'hollow)))))))
+
 (ert-deftest emureader-core-command-queue-is-fifo ()
   "Queued EmuReader commands run in submission order and clean up."
   (let ((emureader--command-queue nil)
