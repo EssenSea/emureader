@@ -121,5 +121,29 @@
           (should-not (emureader-history--read-store)))
       (delete-file file))))
 
+(ert-deftest emureader-history-rejects-invalid-entries ()
+  (let ((entry (emureader-history-tests--entry "/tmp/valid.pdf" 1.0)))
+    (should (emureader-history--valid-entry-p entry))
+    (should-not (emureader-history--valid-entry-p
+                 (plist-put (copy-sequence entry) :page 0)))
+    (should-not (emureader-history--valid-entry-p
+                 (plist-put (copy-sequence entry) :page 1.5)))
+    (should-not (emureader-history--valid-entry-p
+                 (plist-put (copy-sequence entry) :scale 0.0)))
+    (should-not (emureader-history--valid-entry-p 42))))
+
+(ert-deftest emureader-history-read-store-filters-invalid-entries ()
+  (emureader-history-tests--with-file
+    (let ((valid (emureader-history-tests--entry "/tmp/valid.pdf" 2.0))
+          (invalid (plist-put
+                    (emureader-history-tests--entry "/tmp/invalid.pdf" 1.0)
+                    :page 0)))
+      (emureader-history--write-store
+       (list :version 1 :entries (list invalid valid)))
+      (let ((store (emureader-history--read-store)))
+        (should (= 1 (length (plist-get store :entries))))
+        (should (equal (plist-get (car (plist-get store :entries)) :path)
+                       "/tmp/valid.pdf"))))))
+
 (provide 'emureader-history-tests)
 ;;; emureader-history-tests.el ends here

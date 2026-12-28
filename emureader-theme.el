@@ -105,9 +105,6 @@ apply to FRAME should return nil."
     red green yellow blue magenta cyan)
   "Palette roles read from Modus-derived themes.")
 
-(defvar emureader-theme--hooks-installed nil
-  "Non-nil when the global theme hooks are currently installed.")
-
 ;;; Palette helpers
 
 (defun emureader-theme--hex-rgb (color)
@@ -146,7 +143,7 @@ hexadecimal colors."
   (and (stringp color)
        (not (member color '("unspecified" "unspecified-fg" "unspecified-bg")))
        (or (emureader-theme--hex-rgb color)
-           (and (ignore-errors (color-name-to-rgb color frame) t)
+           (and (ignore-errors (color-name-to-rgb color frame))
                 t))))
 
 (defun emureader-theme--rgb (color &optional frame)
@@ -262,19 +259,19 @@ the Modus palette protocol.  Only core semantic roles are supplied."
     ('preserve 1)
     ('auto 2)
     ('map 0)
-    ('tone-map 0)
     (_ 2)))
 
 (defun emureader-theme--can-render-p (window)
   "Return non-nil when WINDOW can receive theme colors."
-  (let ((overlay (emureader-current-doc-overlay window)))
-    (and (window-live-p window)
-         (derived-mode-p 'emureader-mode)
-         (emureader-module-available-p)
-         (fboundp 'emureader-dyn--set-window-theme)
-         (overlayp overlay)
-         (eq (overlay-buffer overlay) (current-buffer))
-         (bound-and-true-p emureader-current-doc-render-status))))
+  (and (window-live-p window)
+       (with-current-buffer (window-buffer window)
+         (let ((overlay (emureader-current-doc-overlay window)))
+           (and (derived-mode-p 'emureader-mode)
+                (emureader-module-available-p)
+                (fboundp 'emureader-dyn--set-window-theme)
+                (overlayp overlay)
+                (eq (overlay-buffer overlay) (current-buffer))
+                (bound-and-true-p emureader-current-doc-render-status))))))
 
 (defun emureader-theme--apply-window (window &optional palette)
   "Apply theme colors to WINDOW.
@@ -370,8 +367,7 @@ Optional PALETTE avoids resolving the active palette again."
   (when (boundp 'disable-theme-functions)
     (add-hook 'disable-theme-functions #'emureader-theme--theme-changed))
   (advice-add 'emureader--render-buffer :after
-              #'emureader-theme--after-render)
-  (setq emureader-theme--hooks-installed t))
+              #'emureader-theme--after-render))
 
 (defun emureader-theme--remove-hooks ()
   "Remove hooks installed by `emureader-theme--install-hooks'."
@@ -386,8 +382,7 @@ Optional PALETTE avoids resolving the active palette again."
   (when (boundp 'disable-theme-functions)
     (remove-hook 'disable-theme-functions #'emureader-theme--theme-changed))
   (advice-remove 'emureader--render-buffer
-                 #'emureader-theme--after-render)
-  (setq emureader-theme--hooks-installed nil))
+                 #'emureader-theme--after-render))
 
 ;;;###autoload
 (defun emureader-theme-refresh (&optional frame)

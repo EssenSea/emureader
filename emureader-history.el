@@ -109,7 +109,7 @@ while this is bound.")
 (defvar-local emureader-history--save-timer nil
   "Pending idle timer for saving this buffer's view, or nil.")
 
-(defvar-local emureader-history--save-window nil
+(defvar-local emureader-history--save-target-window nil
   "Window whose view should be saved by the pending timer.")
 
 (defvar-local emureader-history--view-generation 0
@@ -234,16 +234,20 @@ Signal an error when the lock cannot be acquired before
 (defun emureader-history--valid-entry-p (entry)
   "Return non-nil when ENTRY has the required history fields."
   (and (listp entry)
-       (stringp (plist-get entry :path))
-       (numberp (plist-get entry :page))
-       (numberp (plist-get entry :last-access))
-       (or (null (plist-get entry :scale))
-           (numberp (plist-get entry :scale)))
-       (or (null (plist-get entry :rotation))
-           (integerp (plist-get entry :rotation)))
-       (or (null (plist-get entry :anchor))
-           (emureader-history--valid-anchor-p
-            (plist-get entry :anchor)))))
+       (let ((page (plist-get entry :page))
+             (scale (plist-get entry :scale))
+             (rotation (plist-get entry :rotation))
+             (anchor (plist-get entry :anchor)))
+         (and (stringp (plist-get entry :path))
+              (integerp page)
+              (> page 0)
+              (numberp (plist-get entry :last-access))
+              (or (null scale)
+                  (and (numberp scale) (> scale 0.0)))
+              (or (null rotation)
+                  (integerp rotation))
+              (or (null anchor)
+                  (emureader-history--valid-anchor-p anchor))))))
 
 (defun emureader-history--read-store ()
   "Read and validate the history store from disk.
@@ -376,7 +380,7 @@ entries are preserved."
   "Set WINDOW's page rotation to ROTATION degrees."
   (when (integerp rotation)
     (let ((current (emureader-history--window-rotation window))
-          (target (% rotation 360)))
+          (target (mod rotation 360)))
       (when (and (integerp current) (not (eql current target)))
         (with-selected-window window
           (emureader-dyn--rotate-page (- target current)))))))
@@ -450,7 +454,9 @@ entries are preserved."
              (rotation (and (window-live-p window)
                             (emureader-history--window-rotation window)))
              (extra (emureader-history--extra-state window)))
-        (when (and attributes digest (integerp page) (numberp scale))
+        (when (and attributes digest
+                   (integerp page) (> page 0)
+                   (numberp scale) (> scale 0.0))
           (list :path file
                 :fingerprint digest
                 :size (nth 7 attributes)
@@ -535,8 +541,7 @@ applied in that order."
     (emureader-history--restore-anchor window anchor)
     (run-at-time emureader-history-anchor-settle-delay nil
                  #'emureader-history--settle-anchor
-                 window anchor
-                 (plist-get entry :page)
+                 window anchor page
                  emureader-history--view-generation)))
 
 (defun emureader-history--settle-anchor (window anchor page generation)
@@ -587,7 +592,8 @@ issued after the restoration."
       (when (and emureader-history-mode
                  (derived-mode-p 'emureader-mode))
         (condition-case error
-            (emureader-history--save-window emureader-history--save-window)
+            (emureader-history--save-window
+             emureader-history--save-target-window)
           (error
            (message "EmuReader history: save failed: %s"
                     (error-message-string error))))))))
@@ -599,7 +605,7 @@ issued after the restoration."
     (let ((window (or window (selected-window))))
       (when (and (window-live-p window)
                  (eq (window-buffer window) (current-buffer)))
-        (setq emureader-history--save-window window)
+        (setq emureader-history--save-target-window window)
         (unless (timerp emureader-history--save-timer)
           (let ((buffer (current-buffer)))
             (setq emureader-history--save-timer
@@ -627,10 +633,10 @@ issued after the restoration."
   (when (and emureader-history-mode
              (derived-mode-p 'emureader-mode))
     (emureader-history--schedule-save
-     (if (and (window-live-p emureader-history--save-window)
-              (eq (window-buffer emureader-history--save-window)
+     (if (and (window-live-p emureader-history--save-target-window)
+              (eq (window-buffer emureader-history--save-target-window)
                   (current-buffer)))
-         emureader-history--save-window
+         emureader-history--save-target-window
        (selected-window)))))
 
 (defun emureader-history--kill-buffer ()
@@ -638,10 +644,12 @@ issued after the restoration."
   (when (and emureader-history-mode
              (derived-mode-p 'emureader-mode))
     (emureader-history--cancel-timer)
-    (let ((window (if (and (window-live-p emureader-history--save-window)
-                           (eq (window-buffer emureader-history--save-window)
+    (let ((window (if (and (window-live-p
+                            emureader-history--save-target-window)
+                           (eq (window-buffer
+                                emureader-history--save-target-window)
                                (current-buffer)))
-                      emureader-history--save-window
+                      emureader-history--save-target-window
                     (get-buffer-window (current-buffer) t))))
       (when window
         (condition-case error
@@ -657,10 +665,12 @@ issued after the restoration."
       (when (and emureader-history-mode
                  (derived-mode-p 'emureader-mode))
         (emureader-history--cancel-timer)
-        (let ((window (if (and (window-live-p emureader-history--save-window)
-                               (eq (window-buffer emureader-history--save-window)
+        (let ((window (if (and (window-live-p
+                                emureader-history--save-target-window)
+                               (eq (window-buffer
+                                    emureader-history--save-target-window)
                                    buffer))
-                          emureader-history--save-window
+                          emureader-history--save-target-window
                         (get-buffer-window buffer t))))
           (when window
             (ignore-errors

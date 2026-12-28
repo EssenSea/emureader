@@ -1,5 +1,6 @@
 test
 doc
+.elpaignore
 .gitignore
 .mailmap
 .envrc
@@ -8,3 +9,9 @@ default.nix
 .clang-format
 .dir-locals.el
 .forgejo
+*.elc
+*.so
+*.dylib
+*.dll
+*.o
+emureader-autoloads.el

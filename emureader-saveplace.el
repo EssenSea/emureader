@@ -45,9 +45,11 @@ To be added to `save-place-after-find-file-hook'.  See also
   (or save-place-loaded (save-place-load-alist-from-file))
   (when (and (derived-mode-p 'emureader-mode)
 	     (not (bound-and-true-p emureader-history-mode)))
-    (if-let* ((place (assoc buffer-file-name save-place-alist))
-	      (bookmark (aref (cdr place)  0))) ; get back the bookmark
-        (emureader-bookmark-jump bookmark))))
+    (when-let* ((place (assoc buffer-file-name save-place-alist))
+                (value (cdr place))
+                ((vectorp value))
+                (bookmark (aref value 0))) ; get back the bookmark
+      (emureader-bookmark-jump bookmark))))
 
 ;;;###autoload
 (add-hook 'save-place-after-find-file-hook #'emureader-saveplace-find-file)

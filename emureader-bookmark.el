@@ -27,8 +27,8 @@
 (require 'bookmark)
 
 ;;;###autoload
-(defun emureader-bookmark-make-record  ()
-  "Create a bookmark emureader doc record."
+(defun emureader-bookmark-make-record ()
+  "Create a bookmark record for the current EmuReader document."
   (let ((win (emureader--current-doc-window)))
     (append (bookmark-make-record-default nil t 1)
             (list (cons 'page (emureader-current-doc-pagenumber win))
@@ -39,7 +39,7 @@
 
 ;;;###autoload
 (defun emureader-bookmark-jump (bookmark)
-  "Handles BOOKMARK for record type returned by `emureader-bookmark-make-record'."
+  "Jump to BOOKMARK's EmuReader document and restore its view."
   (let ((page (bookmark-prop-get bookmark 'page))
         (file (bookmark-prop-get bookmark 'filename))
         (scale (bookmark-prop-get bookmark 'scale))

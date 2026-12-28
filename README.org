@@ -68,7 +68,8 @@ LibreOffice formats above when possible.
 - A C compiler and GNU Make
 
 * Installation
-This repository is not distributed through GNU ELPA. Install the
+This repository is not distributed through GNU ELPA.  The upstream
+EmuReader 0.4.1 package is available there; this fork installs the
 current development version from GitHub with =package-vc=:
 
 #+begin_src emacs-lisp

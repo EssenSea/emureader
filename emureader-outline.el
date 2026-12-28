@@ -69,7 +69,7 @@ Just wraps `emureader-goto-page' for imenu compatibility."
 (defun emureader-outline-show ()
   "Show the document outline in a separate buffer.
 
-The outline buffer inherits it's name from the original
+The outline buffer inherits its name from the original
 document it was created from."
   (interactive)
   (unless (derived-mode-p 'emureader-mode)
@@ -154,9 +154,12 @@ Each heading title is its own clickable button."
   "Jump to the page at point in the associated emureader buffer."
   (interactive)
   (save-excursion
-    (end-of-line)   ; This is done to make sure the we always have a
+    (end-of-line)   ; This is done to make sure we always have a
     (backward-char) ; button at point.
-    (emureader-outline-goto-entry (button-at (point)))))
+    (let ((button (button-at (point))))
+      (unless button
+        (user-error "No outline entry at point"))
+      (emureader-outline-goto-entry button))))
 
 (provide 'emureader-outline)
 ;;; emureader-outline.el ends here

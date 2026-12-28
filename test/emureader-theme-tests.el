@@ -27,6 +27,11 @@
   (should-not (emureader-theme--rgb 'not-a-color))
   (should-not (emureader-theme--rgb nil)))
 
+(ert-deftest emureader-theme-color-name-rejects-invalid-names ()
+  (should (emureader-theme--color-name-p "#ffffff"))
+  (should-not (emureader-theme--color-name-p "not-a-real-color-name"))
+  (should-not (emureader-theme--color-name-p nil)))
+
 (ert-deftest emureader-theme-valid-palette ()
   (should (emureader-theme--valid-palette-p
            '((bg-main . "#101010") (fg-main . "#e0e0e0"))))

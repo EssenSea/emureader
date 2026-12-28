@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Maintainer: EssenMoon <yueqrgg@gmail.com>
 ;; Keywords: lisp, files, tools
-;; Version: 0.6.4
+;; Version: 0.6.5
 ;; Package-Requires: ((emacs "29.1"))
 ;; URL: https://github.com/EssenSea/emureader
 
@@ -112,8 +112,8 @@ It also loads it if it is already built."
 
 (defvar emureader--recent-pagenumber-fallback)
 (defvar emureader-current-doc-state-ptr)
-(defvar emureader--recent-pagenumber-fallback)
 (defvar emureader-current-doc-render-status)
+(defvar emureader-dark-mode)
 
 ;;; Extension hooks
 
@@ -156,6 +156,10 @@ the reader has finished its own initialization.")
 		  (enabled))
 (declare-function emureader-dyn--continuous-sync "ext:emureader-dyn.so" ())
 (declare-function emureader-dyn--continuous-page-info "ext:emureader-dyn.so" ())
+(declare-function emureader-bookmark-make-record "emureader-bookmark" ())
+(declare-function emureader-outline-show "emureader-outline" ())
+(declare-function emureader-outline-imenu-goto "emureader-outline" (name page))
+(declare-function emureader-outline-imenu-create-index "emureader-outline" ())
 
 (defvar emureader-continuous-scroll-mode)
 
@@ -165,17 +169,20 @@ the reader has finished its own initialization.")
   :group 'custom)
 
 (defcustom emureader-enlarge-factor 1.25
-  "The fractional amount by which the page would be enlarged."
-  :type 'number)
+  "The factor by which to enlarge the page."
+  :type 'number
+  :group 'emureader)
 
 (defcustom emureader-shrink-factor 0.75
-  "The fractional amount by which the page would be shrinked."
-  :type 'number)
+  "The factor by which to shrink the page."
+  :type 'number
+  :group 'emureader)
 
 (defcustom emureader-default-fit #'emureader-fit-to-height
   "The default fitting for documents."
   :type '(radio (function-item emureader-fit-to-height)
-		(function-item emureader-fit-to-width)))
+		(function-item emureader-fit-to-width))
+  :group 'emureader)
 
 (defvar-local emureader--recent-scale-fallback 1.0
   "Previous scaling factor applied to the document.")
@@ -187,7 +194,7 @@ the reader has finished its own initialization.")
 ;;;###autoload
 (defconst emureader-supported-formats (list "pdf" "epub" "mobi"
 					    "fb2" "xps" "cbz"
-					    "docx""pptx" "xlsx"
+					    "docx" "pptx" "xlsx"
 					    "odt" "ods" "odp" "odg")
   "File formats supported by the document emureader.")
 
@@ -305,8 +312,8 @@ for actual definition."
 (defun emureader-open-doc (document)
   "Open DOCUMENT for viewing.
 
-The only formats that can be opened `emureader-supported-formats', any
-other file format will simply not show up as a candidate."
+Only the formats listed in `emureader-supported-formats' can be
+opened; other file formats will not show up as completion candidates."
   (interactive (list (expand-file-name (emureader--read-doc-name))))
   (find-file document))
 
@@ -826,7 +833,7 @@ Intended for use in `kill-buffer-hook'."
     (emureader-dyn--close-doc)))
 
 (defun emureader-close-doc ()
-  "Close the current document, also prompt the user for confirmation."
+  "Close the current document, prompting for confirmation."
   (interactive)
   (when (yes-or-no-p "Are you sure you want to close the current document?")
     (kill-buffer (current-buffer))))
@@ -886,11 +893,10 @@ Load the PAGE if provided."
   (if-let* ((file (buffer-file-name (current-buffer))))
       (when-let* ((_ (file-exists-p file))
 		  (page (if (numberp page) (max 0 page) 0)))
-	(defvar emureader-dark-mode)
 	(emureader-dyn--load-doc
 	 file page
 	 ;; We need to render in dark mode, when in dark mode.
-	 (if emureader-dark-mode 1 0))
+	 (if (bound-and-true-p emureader-dark-mode) 1 0))
 	;; emureader-dyn--load-doc resets the window state, which also
 	;; needs to be reflected in the frontend.
 	(set-window-parameter nil 'scale 1.0))
@@ -972,7 +978,6 @@ and ensures a valid overlay exists if the new buffer is a emureader buffer."
     (run-hook-with-args 'emureader-window-shown-hook window)))
 
 
-(declare-function emureader-outline-show "emureader-outline")
 ;; We explicitly bind default keys because relying on the rebinding
 ;; mechanism can lead to them not being bound at all if users have
 ;; overridden the defaults with other commands.
@@ -1118,12 +1123,9 @@ Keybindings:
     (when (bound-and-true-p pixel-scroll-precision-mode)
       (setq-local pixel-scroll-precision-mode nil))
 
-    (declare-function emureader-bookmark-make-record "emureader-bookmark")
     (setq-local bookmark-make-record-function
 		#'emureader-bookmark-make-record)
 
-    (declare-function emureader-outline-imenu-goto "emureader-outline")
-    (declare-function emureader-outline-imenu-create-index "emureader-outline")
     (setq-local imenu-create-index-function #'emureader-outline-imenu-create-index
 		imenu-default-goto-function #'emureader-outline-imenu-goto)
 
@@ -1170,6 +1172,7 @@ Keybindings:
 (define-minor-mode emureader-dark-mode
   "Toggle dark-mode for current emureader document."
   :lighter " Dark"
+  :group 'emureader
   (when (and (derived-mode-p 'emureader-mode)
 	     (bound-and-true-p
 	      emureader-current-doc-render-status))
@@ -1178,16 +1181,19 @@ Keybindings:
 
 ;;;###autoload
 (define-globalized-minor-mode emureader-global-dark-mode
-  emureader-dark-mode emureader-dark-mode)
+  emureader-dark-mode emureader-dark-mode
+  :group 'emureader)
 
 (define-minor-mode emureader-presentation-mode
   "Toggle presentation view for current emureader document."
   :lighter ""
+  :group 'emureader
   (when (derived-mode-p 'emureader-mode)
-    (cond (emureader-presentation-mode
-	   (setq-local mode-line-format nil)
-	   (emureader-fit-to-height))
-	  ((kill-local-variable 'mode-line-format)))))
+    (if emureader-presentation-mode
+	(progn
+	  (setq-local mode-line-format nil)
+	  (emureader-fit-to-height))
+      (kill-local-variable 'mode-line-format))))
 
 ;;;###autoload
 (dolist (pattern emureader-supported-formats)

@@ -2,6 +2,25 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.5
+** Packaging and documentation
+- Add Custom group tags to the basic sizing options and fix docstring
+  and formatting errors.
+- Keep byte-compiled files, object files, and native modules out of
+  `.elpaignore'-based installations.
+- Clarify that the original EmuReader is on GNU ELPA while this fork
+  is installed from GitHub.
+** Correctness
+- Fix theme color-name validation so unknown named colors are rejected.
+- Make theme window eligibility independent of the current buffer and
+  safe for dead windows.
+- Validate history page and scale values, apply the restored anchor to
+  the clamped page, and rename the pending save window state so it does
+  not share a name with its save function.
+- Only use vector save-place entries when restoring an EmuReader place.
+- Signal a user error when no outline button exists at point.
+- Add the full GPL notice to the continuous-scrolling library.
+
 * Version 0.6.4
 ** Packaging and documentation
 - Expose the outline imenu entry points and save-place integration
