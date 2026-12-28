@@ -28,6 +28,7 @@
 int plugin_is_GPL_compatible;
 
 pthread_mutex_t g_mupdf_mutex[FZ_LOCK_MAX];
+pthread_mutex_t g_mupdf_doc_mutex;
 
 /**
  * Load and cache the display list for a page.
@@ -55,9 +56,11 @@ load_page_dl(DocState *state, DocPage *dp)
 			return EXIT_SUCCESS;
 		}
 
+	pthread_mutex_lock(&g_mupdf_doc_mutex);
 	fz_context *ctx = fz_clone_context(state->ctx);
 	if (!ctx)
 		{
+			pthread_mutex_unlock(&g_mupdf_doc_mutex);
 			pthread_mutex_unlock(&dp->mutex);
 			return EXIT_FAILURE;
 		}
@@ -86,6 +89,7 @@ load_page_dl(DocState *state, DocPage *dp)
 		}
 
 	fz_drop_context(ctx);
+	pthread_mutex_unlock(&g_mupdf_doc_mutex);
 	pthread_mutex_unlock(&dp->mutex);
 
 	return success ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -1173,6 +1177,7 @@ emacs_module_init(struct emacs_runtime *runtime)
 		{
 			pthread_mutex_init(&g_mupdf_mutex[i], NULL);
 		}
+	pthread_mutex_init(&g_mupdf_doc_mutex, NULL);
 
 	// Module function registrations
 	register_module_func(env, emacs_load_doc,

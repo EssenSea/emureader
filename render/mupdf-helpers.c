@@ -152,10 +152,12 @@ drop_doc_page_display_list(DocState *state, DocPage *dp)
 	if (!dp) return;
 
 	pthread_mutex_lock(&dp->mutex);
+	pthread_mutex_lock(&g_mupdf_doc_mutex);
 	if (dp->display_list && state->ctx) {
 		fz_drop_display_list(state->ctx, dp->display_list);
 		dp->display_list = NULL;
 	}
+	pthread_mutex_unlock(&g_mupdf_doc_mutex);
 	free(dp->image_rects);
 	dp->image_rects = NULL;
 	dp->image_count = 0;

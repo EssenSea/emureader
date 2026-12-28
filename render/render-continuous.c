@@ -51,9 +51,11 @@ load_page_bounds (DocState *doc_state, DocPage *dp)
       return true;
     }
 
+  pthread_mutex_lock (&g_mupdf_doc_mutex);
   fz_context *ctx = fz_clone_context (doc_state->ctx);
   if (!ctx)
     {
+      pthread_mutex_unlock (&g_mupdf_doc_mutex);
       pthread_mutex_unlock (&dp->mutex);
       return false;
     }
@@ -79,6 +81,7 @@ load_page_bounds (DocState *doc_state, DocPage *dp)
     }
 
   fz_drop_context (ctx);
+  pthread_mutex_unlock (&g_mupdf_doc_mutex);
   pthread_mutex_unlock (&dp->mutex);
   return ok;
 }

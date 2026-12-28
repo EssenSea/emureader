@@ -31,6 +31,9 @@
 #define MAX_CACHE_WINDOW_SIZE (MAX_CACHE_SIZE / 2)
 
 extern pthread_mutex_t g_mupdf_mutex[FZ_LOCK_MAX];
+/* Serialises page-level MuPDF document access between layout, rendering,
+   and theme measurement threads.  Always acquire after a DocPage mutex. */
+extern pthread_mutex_t g_mupdf_doc_mutex;
 
 /* Represents what's the current status of the page */
 /* in the entire rasterization and display process */

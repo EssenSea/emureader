@@ -2,6 +2,13 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.6.6
+** Rendering stability
+- Serialise page-level MuPDF document access between layout, rendering,
+  and theme measurement threads.  Opening a second document with theme
+  mode and continuous scrolling could leave render threads spinning in
+  the page loader while the main thread waited for a page lock.
+
 * Version 0.6.5
 ** Packaging and documentation
 - Add Custom group tags to the basic sizing options and fix docstring
